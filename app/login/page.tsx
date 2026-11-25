@@ -9,20 +9,26 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { ALLOWED_EMAIL_DOMAIN } from "@/lib/auth/domain";
 
 async function LoginCardContent({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; error_description?: string }>;
 }) {
   const params = await searchParams;
-  return <AuthForm callbackError={Boolean(params.error)} />;
+  return (
+    <AuthForm
+      errorCode={params.error}
+      errorDescription={params.error_description}
+    />
+  );
 }
 
 export default function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; error_description?: string }>;
 }) {
   return (
     <div className="relative flex min-h-screen flex-col items-center justify-center bg-muted/30 px-4 py-12">
@@ -45,14 +51,21 @@ export default function LoginPage({
 
         <Card>
           <CardHeader>
-            <CardTitle>Welcome</CardTitle>
+            <CardTitle>Sign in with UMindanao</CardTitle>
             <CardDescription>
-              Sign in or create an account to save your quiz history and weak
-              areas.
+              Use your Google Workspace account ending in{" "}
+              <span className="font-medium text-foreground">
+                @{ALLOWED_EMAIL_DOMAIN}
+              </span>{" "}
+              to access your reviewer and save quiz progress.
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Suspense fallback={<div className="h-64 animate-pulse rounded-md bg-muted" />}>
+            <Suspense
+              fallback={
+                <div className="h-24 animate-pulse rounded-md bg-muted" />
+              }
+            >
               <LoginCardContent searchParams={searchParams} />
             </Suspense>
           </CardContent>
