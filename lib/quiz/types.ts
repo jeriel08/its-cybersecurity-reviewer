@@ -22,6 +22,7 @@ export interface QuizAttemptSummary {
   totalQuestions: number;
   score: number | null;
   status: QuizStatus;
+  invalidationReason?: string | null;
   startedAt: string;
   completedAt: string | null;
 }
@@ -51,4 +52,16 @@ export function formatQuizModeLabel(mode: string): string {
     default:
       return mode;
   }
+}
+
+export function getQuizDurationMinutes(mode: string): number {
+  return mode === "terms_only" ? 25 : 50;
+}
+
+export function getQuizDurationSeconds(mode: string): number {
+  return getQuizDurationMinutes(mode) * 60;
+}
+
+export function getQuizExpiresAtMs(startedAt: string, mode: string): number {
+  return new Date(startedAt).getTime() + getQuizDurationSeconds(mode) * 1000;
 }

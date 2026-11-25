@@ -5,6 +5,7 @@ import { AppHeader } from "@/components/app-header";
 import { QuizRunner } from "@/components/quiz/quiz-runner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { parseJsonStringArray } from "@/lib/quiz/generator";
+import { gradeIfExpired } from "@/lib/quiz/grading";
 import type { QuizQuestionItem } from "@/lib/quiz/types";
 import type { AnswerSourceType } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
@@ -53,7 +54,7 @@ async function QuizPageContent({
       supabase
         .from("attempt_answers")
         .select(
-          "id, position, source_type, category, prompt, options, selected_option_index, is_flagged"
+          "id, position, source_type, category, prompt, options, selected_option_index, is_flagged",
         )
         .eq("attempt_id", id)
         .eq("user_id", user.id)
@@ -64,12 +65,16 @@ async function QuizPageContent({
     notFound();
   }
 
-  if (attempt.status === "completed") {
+  if (attempt.status === "completed" || attempt.status === "invalidated") {
     redirect(`/results/${attempt.id}`);
   }
 
   if (attempt.status === "abandoned") {
     redirect("/");
+  }
+
+  if (await gradeIfExpired(supabase, user.id, attempt)) {
+    redirect(`/results/${attempt.id}`);
   }
 
   const items: QuizQuestionItem[] = (answers ?? []).map((row) => ({
@@ -92,7 +97,7 @@ async function QuizPageContent({
 
   return (
     <div className="min-h-screen bg-background">
-      <AppHeader displayName={displayName} />
+      <AppHeader displayName={displayName} minimal />
       <QuizRunner
         attemptId={attempt.id}
         mode={attempt.mode}

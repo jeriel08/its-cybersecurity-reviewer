@@ -3,6 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { generateQuizItems } from "@/lib/quiz/generator";
+import { gradeAndCompleteAttempt } from "@/lib/quiz/grading";
+import { getQuizExpiresAtMs } from "@/lib/quiz/types";
 import type { QuizMode } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 
@@ -101,13 +103,17 @@ export async function saveAnswer(
 
   const { data: attempt } = await supabase
     .from("quiz_attempts")
-    .select("status")
+    .select("status, started_at, mode")
     .eq("id", attemptId)
     .eq("user_id", user.id)
     .single();
 
   if (!attempt || attempt.status !== "in_progress") {
     return { ok: false, error: "This quiz attempt is no longer active." };
+  }
+
+  if (Date.now() >= getQuizExpiresAtMs(attempt.started_at, attempt.mode)) {
+    return { ok: false, error: "Time has expired for this quiz." };
   }
 
   const { error } = await supabase
@@ -143,13 +149,17 @@ export async function toggleFlag(
 
   const { data: attempt } = await supabase
     .from("quiz_attempts")
-    .select("status")
+    .select("status, started_at, mode")
     .eq("id", attemptId)
     .eq("user_id", user.id)
     .single();
 
   if (!attempt || attempt.status !== "in_progress") {
     return { ok: false, error: "This quiz attempt is no longer active." };
+  }
+
+  if (Date.now() >= getQuizExpiresAtMs(attempt.started_at, attempt.mode)) {
+    return { ok: false, error: "Time has expired for this quiz." };
   }
 
   const { error } = await supabase
@@ -178,7 +188,7 @@ export async function finishQuizAttempt(attemptId: string): Promise<void> {
 
   const { data: attempt, error: attemptError } = await supabase
     .from("quiz_attempts")
-    .select("id, status")
+    .select("id, status, started_at, mode")
     .eq("id", attemptId)
     .eq("user_id", user.id)
     .single();
@@ -187,71 +197,11 @@ export async function finishQuizAttempt(attemptId: string): Promise<void> {
     throw new Error("Quiz attempt not found.");
   }
 
-  if (attempt.status === "completed") {
+  if (attempt.status === "completed" || attempt.status === "invalidated") {
     redirect(`/results/${attemptId}`);
   }
 
-  const { data: answers, error: answersError } = await supabase
-    .from("attempt_answers")
-    .select("id, selected_option_index, correct_option_index")
-    .eq("attempt_id", attemptId)
-    .eq("user_id", user.id);
-
-  if (answersError || !answers) {
-    throw new Error(`Failed to load answers: ${answersError?.message ?? "Unknown error"}`);
-  }
-
-  const trueIds: string[] = [];
-  const falseIds: string[] = [];
-
-  for (const ans of answers) {
-    const isCorrect =
-      ans.selected_option_index !== null &&
-      ans.selected_option_index === ans.correct_option_index;
-    if (isCorrect) {
-      trueIds.push(ans.id);
-    } else {
-      falseIds.push(ans.id);
-    }
-  }
-
-  if (trueIds.length > 0) {
-    const { error } = await supabase
-      .from("attempt_answers")
-      .update({ is_correct: true })
-      .in("id", trueIds)
-      .eq("attempt_id", attemptId)
-      .eq("user_id", user.id);
-    if (error) {
-      throw new Error(`Failed to grade answers: ${error.message}`);
-    }
-  }
-
-  if (falseIds.length > 0) {
-    const { error } = await supabase
-      .from("attempt_answers")
-      .update({ is_correct: false })
-      .in("id", falseIds)
-      .eq("attempt_id", attemptId)
-      .eq("user_id", user.id);
-    if (error) {
-      throw new Error(`Failed to grade answers: ${error.message}`);
-    }
-  }
-
-  const { error: finishError } = await supabase
-    .from("quiz_attempts")
-    .update({
-      status: "completed",
-      score: trueIds.length,
-      completed_at: new Date().toISOString(),
-    })
-    .eq("id", attemptId)
-    .eq("user_id", user.id);
-
-  if (finishError) {
-    throw new Error(`Failed to complete attempt: ${finishError.message}`);
-  }
+  await gradeAndCompleteAttempt(supabase, user.id, attempt);
 
   revalidatePath("/");
   revalidatePath(`/quiz/${attemptId}`);
@@ -277,4 +227,58 @@ export async function abandonQuizAttempt(attemptId: string): Promise<void> {
     .eq("status", "in_progress");
 
   revalidatePath("/");
+}
+
+export async function invalidateQuizAttempt(
+  attemptId: string,
+  reason: string
+): Promise<void> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    redirect("/login");
+  }
+
+  const { data: attempt } = await supabase
+    .from("quiz_attempts")
+    .select("id, status")
+    .eq("id", attemptId)
+    .eq("user_id", user.id)
+    .single();
+
+  if (!attempt) {
+    redirect("/");
+  }
+
+  if (attempt.status === "completed" || attempt.status === "invalidated") {
+    redirect(`/results/${attemptId}`);
+  }
+
+  const cleanReason =
+    reason.trim().slice(0, 240) ||
+    "Exited fullscreen or switched away from the exam window for over 30 seconds.";
+
+  const { error } = await supabase
+    .from("quiz_attempts")
+    .update({
+      status: "invalidated",
+      score: null,
+      invalidation_reason: cleanReason,
+      completed_at: new Date().toISOString(),
+    })
+    .eq("id", attemptId)
+    .eq("user_id", user.id)
+    .eq("status", "in_progress");
+
+  if (error) {
+    throw new Error(`Failed to invalidate quiz attempt: ${error.message}`);
+  }
+
+  revalidatePath("/");
+  revalidatePath(`/quiz/${attemptId}`);
+  revalidatePath(`/results/${attemptId}`);
+  redirect(`/results/${attemptId}`);
 }

@@ -24,19 +24,19 @@ const MODE_OPTIONS: Array<{
   {
     value: "mixed",
     title: "Mixed Reviewer",
-    countLabel: "50 random items",
+    countLabel: "50 random items • 50 min",
     description: "Pure random draw from all 150 exam items + 17 terms.",
   },
   {
     value: "questions_only",
     title: "Exam Questions Only",
-    countLabel: "50 random items",
+    countLabel: "50 random items • 50 min",
     description: "Pure random draw from the 150 ITS Reviewer questions.",
   },
   {
     value: "terms_only",
     title: "Terms & Frameworks Drill",
-    countLabel: "17 shuffled items",
+    countLabel: "17 shuffled items • 25 min",
     description: "Randomized multiple-choice drill on all 17 key terms.",
   },
 ];

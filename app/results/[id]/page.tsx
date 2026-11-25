@@ -55,7 +55,9 @@ async function ResultsPageContent({
         .single(),
       supabase
         .from("quiz_attempts")
-        .select("id, mode, total_questions, score, status, started_at, completed_at")
+        .select(
+          "id, mode, total_questions, score, status, invalidation_reason, started_at, completed_at"
+        )
         .eq("id", id)
         .eq("user_id", user.id)
         .single(),
@@ -83,22 +85,27 @@ async function ResultsPageContent({
     totalQuestions: attemptRow.total_questions,
     score: attemptRow.score,
     status: attemptRow.status as QuizStatus,
+    invalidationReason: attemptRow.invalidation_reason,
     startedAt: attemptRow.started_at,
     completedAt: attemptRow.completed_at,
   };
 
-  const answers: ReviewedAnswerItem[] = (answerRows ?? []).map((row) => ({
-    id: row.id,
-    position: row.position,
-    sourceType: row.source_type as AnswerSourceType,
-    category: row.category,
-    prompt: row.prompt,
-    options: parseJsonStringArray(row.options),
-    correctOptionIndex: row.correct_option_index,
-    selectedOptionIndex: row.selected_option_index,
-    isCorrect: Boolean(row.is_correct),
-    isFlagged: row.is_flagged,
-  }));
+  const isInvalidated = attempt.status === "invalidated";
+
+  const answers: ReviewedAnswerItem[] = isInvalidated
+    ? []
+    : (answerRows ?? []).map((row) => ({
+        id: row.id,
+        position: row.position,
+        sourceType: row.source_type as AnswerSourceType,
+        category: row.category,
+        prompt: row.prompt,
+        options: parseJsonStringArray(row.options),
+        correctOptionIndex: row.correct_option_index,
+        selectedOptionIndex: row.selected_option_index,
+        isCorrect: Boolean(row.is_correct),
+        isFlagged: row.is_flagged,
+      }));
 
   const byCategory = new Map<string, { correct: number; total: number }>();
   for (const ans of answers) {

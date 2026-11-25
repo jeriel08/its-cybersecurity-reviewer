@@ -1,7 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useState, useTransition } from "react";
 import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  useTransition,
+} from "react";
+import Link from "next/link";
+import {
+  AlertCircle,
+  AlertTriangle,
+  ArrowLeft,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -9,18 +20,32 @@ import {
   Flag,
   LayoutGrid,
   Loader2,
+  Maximize2,
   Send,
+  ShieldAlert,
 } from "lucide-react";
 import {
   finishQuizAttempt,
+  invalidateQuizAttempt,
   saveAnswer,
   toggleFlag,
 } from "@/lib/quiz/actions";
-import { formatQuizModeLabel, type QuizQuestionItem } from "@/lib/quiz/types";
+import {
+  formatQuizModeLabel,
+  getQuizDurationMinutes,
+  getQuizExpiresAtMs,
+  type QuizQuestionItem,
+} from "@/lib/quiz/types";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -31,16 +56,25 @@ import {
 } from "@/components/ui/dialog";
 import { Progress } from "@/components/ui/progress";
 import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+  Drawer,
+  DrawerClose,
+  DrawerContent,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerTitle,
+} from "@/components/ui/drawer";
 
 const OPTION_LETTERS = ["A", "B", "C", "D"] as const;
+const GRACE_SECONDS = 30;
+const emptySubscribe = () => () => {};
 
-function formatElapsed(seconds: number): string {
+type ViolationState = {
+  reason: "fullscreen" | "visibility";
+  deadline: number;
+};
+
+function formatCountdown(seconds: number): string {
   const hrs = Math.floor(seconds / 3600);
   const mins = Math.floor((seconds % 3600) / 60);
   const secs = seconds % 60;
@@ -61,6 +95,9 @@ export function QuizRunner({
   startedAt: string;
   initialItems: QuizQuestionItem[];
 }) {
+  const durationMinutes = getQuizDurationMinutes(mode);
+  const expiresAtMs = getQuizExpiresAtMs(startedAt, mode);
+
   const [items, setItems] = useState<QuizQuestionItem[]>(initialItems);
   const [currentIndex, setCurrentIndex] = useState(() => {
     const firstUnanswered = initialItems.findIndex(
@@ -68,28 +105,217 @@ export function QuizRunner({
     );
     return firstUnanswered >= 0 ? firstUnanswered : 0;
   });
-  const [elapsedSeconds, setElapsedSeconds] = useState<number | null>(null);
-  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
+  const [saveState, setSaveState] = useState<
+    "idle" | "saving" | "saved" | "error"
+  >("idle");
   const [navOpen, setNavOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [isFinishing, startFinishTransition] = useTransition();
 
+  const [examStarted, setExamStarted] = useState(false);
+  const [entryError, setEntryError] = useState<string | null>(null);
+  const [violation, setViolation] = useState<ViolationState | null>(null);
+  const [secondsLeft, setSecondsLeft] = useState(GRACE_SECONDS);
+  const [isInvalidating, setIsInvalidating] = useState(false);
+  const [isTimeUp, setIsTimeUp] = useState(false);
+
+  const submittingRef = useRef(false);
+  const invalidatingRef = useRef(false);
+
+  const isClient = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+
+  const supportsFullscreen = useSyncExternalStore(
+    emptySubscribe,
+    () =>
+      Boolean(
+        document.fullscreenEnabled && document.documentElement.requestFullscreen
+      ),
+    () => true
+  );
+
+  const triggerInvalidation = useCallback(
+    (reason: "fullscreen" | "visibility") => {
+      if (invalidatingRef.current || submittingRef.current) return;
+      invalidatingRef.current = true;
+      setIsInvalidating(true);
+
+      const message =
+        reason === "fullscreen"
+          ? "Exited fullscreen mode and did not return within 30 seconds."
+          : "Switched away from the exam window/app and did not return within 30 seconds.";
+
+      void invalidateQuizAttempt(attemptId, message).catch(() => {
+        invalidatingRef.current = false;
+        setIsInvalidating(false);
+      });
+    },
+    [attemptId]
+  );
+
+  const handleTimeUpSubmit = useCallback(() => {
+    if (submittingRef.current || invalidatingRef.current) return;
+    submittingRef.current = true;
+    setIsTimeUp(true);
+    setNavOpen(false);
+    setConfirmOpen(false);
+    setViolation(null);
+
+    startFinishTransition(async () => {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen().catch(() => {});
+      }
+      await finishQuizAttempt(attemptId);
+    });
+  }, [attemptId]);
+
   useEffect(() => {
-    const updateElapsed = () => {
-      setElapsedSeconds(
-        Math.max(
-          0,
-          Math.floor((Date.now() - new Date(startedAt).getTime()) / 1000)
-        )
+    const updateRemaining = () => {
+      const remaining = Math.max(
+        0,
+        Math.ceil((expiresAtMs - Date.now()) / 1000)
       );
+      setRemainingSeconds(remaining);
+      if (remaining <= 0) {
+        handleTimeUpSubmit();
+      }
     };
-    const initialTimer = window.setTimeout(updateElapsed, 0);
-    const interval = window.setInterval(updateElapsed, 1000);
+
+    const initialTimer = window.setTimeout(updateRemaining, 0);
+    const interval = window.setInterval(updateRemaining, 1000);
     return () => {
       window.clearTimeout(initialTimer);
       window.clearInterval(interval);
     };
-  }, [startedAt]);
+  }, [expiresAtMs, handleTimeUpSubmit]);
+
+  // Block highlighting, copying, cutting, pasting, context menu, and drag/print shortcuts.
+  useEffect(() => {
+    const blockEvent = (event: Event) => {
+      event.preventDefault();
+    };
+
+    const blockShortcut = (event: KeyboardEvent) => {
+      if (event.key === "PrintScreen") {
+        event.preventDefault();
+        return;
+      }
+
+      if (event.ctrlKey || event.metaKey) {
+        const key = event.key.toLowerCase();
+        if (["c", "x", "v", "a", "s", "p", "u"].includes(key)) {
+          event.preventDefault();
+        }
+      }
+    };
+
+    document.addEventListener("copy", blockEvent);
+    document.addEventListener("cut", blockEvent);
+    document.addEventListener("paste", blockEvent);
+    document.addEventListener("contextmenu", blockEvent);
+    document.addEventListener("selectstart", blockEvent);
+    document.addEventListener("dragstart", blockEvent);
+    window.addEventListener("keydown", blockShortcut);
+
+    return () => {
+      document.removeEventListener("copy", blockEvent);
+      document.removeEventListener("cut", blockEvent);
+      document.removeEventListener("paste", blockEvent);
+      document.removeEventListener("contextmenu", blockEvent);
+      document.removeEventListener("selectstart", blockEvent);
+      document.removeEventListener("dragstart", blockEvent);
+      window.removeEventListener("keydown", blockShortcut);
+    };
+  }, []);
+
+  // Monitor fullscreen exits and tab/app switches once the exam has started.
+  useEffect(() => {
+    if (!examStarted || isFinishing || isTimeUp) return;
+
+    const handleFullscreenChange = () => {
+      if (submittingRef.current || invalidatingRef.current) return;
+
+      if (supportsFullscreen && !document.fullscreenElement) {
+        setNavOpen(false);
+        setConfirmOpen(false);
+        setViolation((prev) => {
+          if (prev) return prev;
+          setSecondsLeft(GRACE_SECONDS);
+          return {
+            reason: "fullscreen",
+            deadline: Date.now() + GRACE_SECONDS * 1000,
+          };
+        });
+      } else if (document.fullscreenElement && !document.hidden) {
+        setViolation(null);
+        setSecondsLeft(GRACE_SECONDS);
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (submittingRef.current || invalidatingRef.current) return;
+
+      if (document.hidden) {
+        setNavOpen(false);
+        setConfirmOpen(false);
+        setViolation((prev) => {
+          if (prev) return prev;
+          setSecondsLeft(GRACE_SECONDS);
+          return {
+            reason: "visibility",
+            deadline: Date.now() + GRACE_SECONDS * 1000,
+          };
+        });
+      } else {
+        setViolation((prev) => {
+          if (!prev) return null;
+          const remaining = Math.ceil((prev.deadline - Date.now()) / 1000);
+          if (remaining <= 0) {
+            triggerInvalidation(prev.reason);
+            return prev;
+          }
+          if (supportsFullscreen && document.fullscreenElement) {
+            setSecondsLeft(GRACE_SECONDS);
+            return null;
+          }
+          setSecondsLeft(remaining);
+          return prev;
+        });
+      }
+    };
+
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+    };
+  }, [examStarted, isFinishing, isTimeUp, supportsFullscreen, triggerInvalidation]);
+
+  // 30-second grace timer tick while a violation overlay is active.
+  useEffect(() => {
+    if (!violation) return;
+
+    const interval = window.setInterval(() => {
+      const remaining = Math.max(
+        0,
+        Math.ceil((violation.deadline - Date.now()) / 1000)
+      );
+      setSecondsLeft(remaining);
+
+      if (remaining <= 0) {
+        window.clearInterval(interval);
+        triggerInvalidation(violation.reason);
+      }
+    }, 250);
+
+    return () => window.clearInterval(interval);
+  }, [violation, triggerInvalidation]);
 
   const currentItem = items[currentIndex];
   const answeredCount = items.filter(
@@ -102,7 +328,9 @@ export function QuizRunner({
 
   const handleSelectOption = useCallback(
     async (optionIndex: number) => {
-      if (!currentItem || isFinishing) return;
+      if (!currentItem || isFinishing || isTimeUp || !examStarted || violation) {
+        return;
+      }
       const targetId = currentItem.id;
 
       setItems((prev) =>
@@ -117,11 +345,13 @@ export function QuizRunner({
       const res = await saveAnswer(attemptId, targetId, optionIndex);
       setSaveState(res.ok ? "saved" : "error");
     },
-    [attemptId, currentItem, isFinishing]
+    [attemptId, currentItem, examStarted, isFinishing, isTimeUp, violation]
   );
 
   const handleToggleFlag = useCallback(async () => {
-    if (!currentItem || isFinishing) return;
+    if (!currentItem || isFinishing || isTimeUp || !examStarted || violation) {
+      return;
+    }
     const targetId = currentItem.id;
     const nextFlagged = !currentItem.isFlagged;
 
@@ -134,11 +364,13 @@ export function QuizRunner({
 
     const res = await toggleFlag(attemptId, targetId, nextFlagged);
     setSaveState(res.ok ? "saved" : "error");
-  }, [attemptId, currentItem, isFinishing]);
+  }, [attemptId, currentItem, examStarted, isFinishing, isTimeUp, violation]);
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if (confirmOpen || isFinishing) return;
+      if (!examStarted || violation || confirmOpen || isFinishing || isTimeUp) {
+        return;
+      }
       const target = event.target as HTMLElement | null;
       if (
         target &&
@@ -180,15 +412,49 @@ export function QuizRunner({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [
     confirmOpen,
+    examStarted,
     handleSelectOption,
     handleToggleFlag,
     isFinishing,
+    isTimeUp,
     items.length,
     navOpen,
+    violation,
   ]);
 
+  async function handleStartExam() {
+    setEntryError(null);
+    if (supportsFullscreen && !document.fullscreenElement) {
+      try {
+        await document.documentElement.requestFullscreen();
+      } catch {
+        setEntryError(
+          "Fullscreen permission was declined. Please allow fullscreen mode to begin the quiz."
+        );
+        return;
+      }
+    }
+    setExamStarted(true);
+  }
+
+  async function handleResumeFromViolation() {
+    if (supportsFullscreen && !document.fullscreenElement) {
+      try {
+        await document.documentElement.requestFullscreen();
+      } catch {
+        return;
+      }
+    }
+    setViolation(null);
+    setSecondsLeft(GRACE_SECONDS);
+  }
+
   function handleConfirmFinish() {
+    submittingRef.current = true;
     startFinishTransition(async () => {
+      if (document.fullscreenElement) {
+        await document.exitFullscreen().catch(() => {});
+      }
       await finishQuizAttempt(attemptId);
     });
   }
@@ -197,8 +463,100 @@ export function QuizRunner({
     return null;
   }
 
+  const isCriticalTime = remainingSeconds !== null && remainingSeconds <= 60;
+  const isLowTime =
+    remainingSeconds !== null &&
+    remainingSeconds > 60 &&
+    remainingSeconds <= 300;
+
+  if (!examStarted && !isTimeUp) {
+    return (
+      <div className="mx-auto max-w-2xl px-4 py-10 sm:px-6 exam-protected select-none">
+        <Card className="border-primary/20">
+          <CardHeader className="space-y-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="secondary">{formatQuizModeLabel(mode)}</Badge>
+              <Badge variant="outline">{items.length} Questions</Badge>
+              <Badge variant="outline">{durationMinutes} min limit</Badge>
+            </div>
+            <CardTitle className="text-2xl">Exam Mode Ready</CardTitle>
+            <CardDescription>
+              Review the proctoring rules before entering the quiz:
+            </CardDescription>
+          </CardHeader>
+
+          <CardContent className="space-y-5">
+            <ul className="space-y-2.5 rounded-lg border bg-muted/40 p-4 text-sm text-foreground/90">
+              <li className="flex items-start gap-2.5">
+                <Clock className="mt-0.5 size-4 shrink-0 text-primary" />
+                <span>
+                  You have <strong>{durationMinutes} minutes</strong> to
+                  complete this quiz. When time expires, it submits
+                  automatically and any remaining items stay unanswered.
+                </span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <ShieldAlert className="mt-0.5 size-4 shrink-0 text-primary" />
+                <span>
+                  Highlighting, copying, pasting, and right-clicking are
+                  disabled throughout the quiz.
+                </span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <Maximize2 className="mt-0.5 size-4 shrink-0 text-primary" />
+                <span>
+                  {!isClient || supportsFullscreen
+                    ? "The quiz runs locked in Fullscreen Mode. Exiting fullscreen or switching tabs/apps starts a 30-second countdown."
+                    : "Your mobile browser does not support Fullscreen API, so Focused Mode is active. Switching tabs or apps starts a 30-second countdown."}
+                </span>
+              </li>
+              <li className="flex items-start gap-2.5">
+                <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-500" />
+                <span>
+                  If you do not return within 30 seconds, this quiz attempt is
+                  automatically marked <strong>Invalidated</strong>.
+                </span>
+              </li>
+            </ul>
+
+            {entryError && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3 py-2.5 text-sm text-destructive"
+              >
+                <AlertCircle className="mt-0.5 size-4 shrink-0" />
+                <span>{entryError}</span>
+              </div>
+            )}
+
+            <div className="space-y-2.5">
+              <Button
+                type="button"
+                size="lg"
+                className="w-full"
+                onClick={handleStartExam}
+              >
+                <Maximize2 className="size-4" />
+                {!isClient || supportsFullscreen
+                  ? "Enter Fullscreen & Start Quiz"
+                  : "Start Focused Quiz"}
+              </Button>
+
+              <Button asChild variant="ghost" size="sm" className="w-full">
+                <Link href="/">
+                  <ArrowLeft className="size-4" />
+                  Return to Dashboard
+                </Link>
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   return (
-    <div className="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6">
+    <div className="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6 exam-protected select-none">
       <div className="flex flex-col gap-4 rounded-xl border bg-card p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
         <div className="space-y-1.5">
           <div className="flex flex-wrap items-center gap-2">
@@ -229,9 +587,20 @@ export function QuizRunner({
             )}
           </div>
 
-          <div className="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-mono text-muted-foreground">
+          <div
+            className={cn(
+              "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-mono font-medium",
+              isCriticalTime
+                ? "border-destructive/50 bg-destructive/10 text-destructive animate-pulse"
+                : isLowTime
+                  ? "border-amber-500/50 bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                  : "text-muted-foreground"
+            )}
+          >
             <Clock className="size-3.5" />
-            {elapsedSeconds !== null ? formatElapsed(elapsedSeconds) : "--:--"}
+            {remainingSeconds !== null
+              ? formatCountdown(remainingSeconds)
+              : "--:--"}
           </div>
 
           <Button
@@ -239,7 +608,7 @@ export function QuizRunner({
             variant="outline"
             size="sm"
             onClick={() => setNavOpen(true)}
-            disabled={isFinishing}
+            disabled={isFinishing || isTimeUp || Boolean(violation)}
             className="relative"
           >
             <LayoutGrid className="size-3.5" />
@@ -247,10 +616,7 @@ export function QuizRunner({
               Navigator ({answeredCount}/{items.length})
             </span>
             {flaggedCount > 0 && (
-              <span
-                aria-hidden
-                className="size-2 rounded-full bg-amber-500"
-              />
+              <span aria-hidden className="size-2 rounded-full bg-amber-500" />
             )}
           </Button>
 
@@ -258,7 +624,7 @@ export function QuizRunner({
             variant="default"
             size="sm"
             onClick={() => setConfirmOpen(true)}
-            disabled={isFinishing}
+            disabled={isFinishing || isTimeUp || Boolean(violation)}
           >
             <Send className="size-3.5" />
             End Test
@@ -267,130 +633,140 @@ export function QuizRunner({
       </div>
 
       <Card className="flex flex-col justify-between">
-          <CardHeader className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="outline">
-                  Question {currentItem.position} of {items.length}
-                </Badge>
-                <Badge variant="secondary">{currentItem.category}</Badge>
-                <Badge variant="outline">
-                  {currentItem.sourceType === "term" ? "Term Item" : "Exam Item"}
-                </Badge>
-              </div>
-
-              <Button
-                type="button"
-                variant={currentItem.isFlagged ? "secondary" : "ghost"}
-                size="sm"
-                onClick={handleToggleFlag}
-                disabled={isFinishing}
-              >
-                <Flag
-                  className={cn(
-                    "size-4",
-                    currentItem.isFlagged
-                      ? "fill-amber-500 text-amber-500"
-                      : "text-muted-foreground"
-                  )}
-                />
-                {currentItem.isFlagged ? "Flagged" : "Flag"}
-              </Button>
+        <CardHeader className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge variant="outline">
+                Question {currentItem.position} of {items.length}
+              </Badge>
+              <Badge variant="secondary">{currentItem.category}</Badge>
+              <Badge variant="outline">
+                {currentItem.sourceType === "term" ? "Term Item" : "Exam Item"}
+              </Badge>
             </div>
 
-            <h2 className="text-lg font-semibold leading-relaxed sm:text-xl">
-              {currentItem.prompt}
-            </h2>
-          </CardHeader>
+            <Button
+              type="button"
+              variant={currentItem.isFlagged ? "secondary" : "ghost"}
+              size="sm"
+              onClick={handleToggleFlag}
+              disabled={isFinishing || isTimeUp || Boolean(violation)}
+            >
+              <Flag
+                className={cn(
+                  "size-4",
+                  currentItem.isFlagged
+                    ? "fill-amber-500 text-amber-500"
+                    : "text-muted-foreground"
+                )}
+              />
+              {currentItem.isFlagged ? "Flagged" : "Flag"}
+            </Button>
+          </div>
 
-          <CardContent className="space-y-6">
-            <div className="grid gap-3">
-              {currentItem.options.map((optionText, idx) => {
-                const isSelected = currentItem.selectedOptionIndex === idx;
-                return (
-                  <button
-                    key={`${currentItem.id}-${idx}`}
-                    type="button"
-                    disabled={isFinishing}
-                    onClick={() => handleSelectOption(idx)}
+          <h2 className="text-lg font-semibold leading-relaxed sm:text-xl">
+            {currentItem.prompt}
+          </h2>
+        </CardHeader>
+
+        <CardContent className="space-y-6">
+          <div className="grid gap-3">
+            {currentItem.options.map((optionText, idx) => {
+              const isSelected = currentItem.selectedOptionIndex === idx;
+              return (
+                <button
+                  key={`${currentItem.id}-${idx}`}
+                  type="button"
+                  disabled={isFinishing || isTimeUp || Boolean(violation)}
+                  onClick={() => handleSelectOption(idx)}
+                  className={cn(
+                    "flex w-full items-start gap-3 rounded-lg border p-4 text-left transition-all cursor-pointer",
+                    isSelected
+                      ? "border-primary bg-primary/10 ring-1 ring-primary"
+                      : "border-border bg-background hover:bg-accent/60"
+                  )}
+                >
+                  <span
                     className={cn(
-                      "flex w-full items-start gap-3 rounded-lg border p-4 text-left transition-all cursor-pointer",
+                      "flex size-7 shrink-0 items-center justify-center rounded-md border text-xs font-semibold",
                       isSelected
-                        ? "border-primary bg-primary/10 ring-1 ring-primary"
-                        : "border-border bg-background hover:bg-accent/60"
+                        ? "border-primary bg-primary text-primary-foreground"
+                        : "border-border bg-muted text-muted-foreground"
                     )}
                   >
-                    <span
-                      className={cn(
-                        "flex size-7 shrink-0 items-center justify-center rounded-md border text-xs font-semibold",
-                        isSelected
-                          ? "border-primary bg-primary text-primary-foreground"
-                          : "border-border bg-muted text-muted-foreground"
-                      )}
-                    >
-                      {OPTION_LETTERS[idx]}
-                    </span>
-                    <span className="pt-0.5 text-sm leading-relaxed sm:text-base">
-                      {optionText}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
+                    {OPTION_LETTERS[idx]}
+                  </span>
+                  <span className="pt-0.5 text-sm leading-relaxed sm:text-base">
+                    {optionText}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setCurrentIndex((prev) => Math.max(0, prev - 1))}
+              disabled={
+                currentIndex === 0 ||
+                isFinishing ||
+                isTimeUp ||
+                Boolean(violation)
+              }
+            >
+              <ChevronLeft className="size-4" />
+              Previous
+            </Button>
+
+            <span className="hidden text-xs text-muted-foreground sm:inline">
+              Shortcuts: A–D / 1–4 answer • ←/→ navigate • F flag • N navigator
+            </span>
+
+            {currentIndex < items.length - 1 ? (
               <Button
                 type="button"
-                variant="outline"
-                onClick={() => setCurrentIndex((prev) => Math.max(0, prev - 1))}
-                disabled={currentIndex === 0 || isFinishing}
+                onClick={() =>
+                  setCurrentIndex((prev) =>
+                    Math.min(items.length - 1, prev + 1)
+                  )
+                }
+                disabled={isFinishing || isTimeUp || Boolean(violation)}
               >
-                <ChevronLeft className="size-4" />
-                Previous
+                Next
+                <ChevronRight className="size-4" />
               </Button>
+            ) : (
+              <Button
+                type="button"
+                onClick={() => setConfirmOpen(true)}
+                disabled={isFinishing || isTimeUp || Boolean(violation)}
+              >
+                Review &amp; End Test
+              </Button>
+            )}
+          </div>
+        </CardContent>
+      </Card>
 
-              <span className="hidden text-xs text-muted-foreground sm:inline">
-                Shortcuts: A–D / 1–4 answer • ←/→ navigate • F flag • N navigator
-              </span>
-
-              {currentIndex < items.length - 1 ? (
-                <Button
-                  type="button"
-                  onClick={() =>
-                    setCurrentIndex((prev) =>
-                      Math.min(items.length - 1, prev + 1)
-                    )
-                  }
-                  disabled={isFinishing}
-                >
-                  Next
-                  <ChevronRight className="size-4" />
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  onClick={() => setConfirmOpen(true)}
-                  disabled={isFinishing}
-                >
-                  Review &amp; End Test
-                </Button>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-
-      <Sheet open={navOpen} onOpenChange={setNavOpen}>
-        <SheetContent>
-          <SheetHeader>
-            <SheetTitle>Question Navigator</SheetTitle>
-            <SheetDescription>
+      <Drawer
+        open={navOpen}
+        onOpenChange={setNavOpen}
+        swipeDirection="right"
+        showSwipeHandle
+      >
+        <DrawerContent className="w-full max-w-sm">
+          <DrawerHeader className="border-b">
+            <DrawerTitle>Question Navigator</DrawerTitle>
+            <DrawerDescription>
               Jump to any item ({answeredCount} of {items.length} answered
               {flaggedCount > 0 ? `, ${flaggedCount} flagged` : ""}).
-            </SheetDescription>
-          </SheetHeader>
+            </DrawerDescription>
+          </DrawerHeader>
 
-          <div className="flex-1 overflow-y-auto pr-1">
-            <div className="grid grid-cols-5 gap-2 py-1">
+          <div className="flex-1 overflow-y-auto p-4">
+            <div className="grid grid-cols-5 gap-2">
               {items.map((item, idx) => {
                 const isCurrent = idx === currentIndex;
                 const isAnswered = item.selectedOptionIndex !== null;
@@ -425,22 +801,31 @@ export function QuizRunner({
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-3 border-t pt-4 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="size-3 rounded-xs bg-primary" />
-              Answered
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="size-3 rounded-xs border bg-background" />
-              Unanswered
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="size-2.5 rounded-full bg-amber-500" />
-              Flagged
-            </span>
-          </div>
-        </SheetContent>
-      </Sheet>
+          <DrawerFooter className="border-t">
+            <div className="flex flex-wrap gap-3 pb-1 text-xs text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="size-3 rounded-xs bg-primary" />
+                Answered
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="size-3 rounded-xs border bg-background" />
+                Unanswered
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="size-2.5 rounded-full bg-amber-500" />
+                Flagged
+              </span>
+            </div>
+            <DrawerClose
+              render={
+                <Button type="button" variant="outline" size="sm" className="w-full" />
+              }
+            >
+              Close
+            </DrawerClose>
+          </DrawerFooter>
+        </DrawerContent>
+      </Drawer>
 
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <DialogContent>
@@ -495,6 +880,89 @@ export function QuizRunner({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {isTimeUp && (
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-background/95 p-4 backdrop-blur-md"
+        >
+          <Card className="w-full max-w-md border-primary/30 shadow-xl">
+            <CardHeader className="space-y-3 text-center">
+              <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+                <Loader2 className="size-6 animate-spin" />
+              </div>
+              <CardTitle className="text-xl">
+                Time&apos;s Up! Submitting your quiz...
+              </CardTitle>
+              <CardDescription>
+                Your {durationMinutes}-minute limit ended. Any remaining
+                questions have been left unanswered and your results are being
+                graded now.
+              </CardDescription>
+            </CardHeader>
+          </Card>
+        </div>
+      )}
+
+      {violation && !isTimeUp && (
+        <div
+          role="alertdialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-background/95 p-4 backdrop-blur-md"
+        >
+          <Card className="w-full max-w-md border-destructive/50 shadow-xl">
+            <CardHeader className="space-y-3 text-center">
+              <div className="mx-auto flex size-12 items-center justify-center rounded-full bg-destructive/15 text-destructive">
+                <AlertTriangle className="size-6" />
+              </div>
+              <CardTitle className="text-xl">
+                {violation.reason === "fullscreen"
+                  ? "Fullscreen Mode Exited"
+                  : "You Left the Exam Window"}
+              </CardTitle>
+              <CardDescription>
+                Return within{" "}
+                <span className="font-semibold text-destructive">
+                  {secondsLeft}s
+                </span>{" "}
+                or this quiz attempt will be permanently invalidated.
+              </CardDescription>
+            </CardHeader>
+
+            <CardContent className="space-y-5">
+              <div className="space-y-2 text-center">
+                <div className="font-mono text-4xl font-bold text-destructive">
+                  {secondsLeft}s
+                </div>
+                <Progress value={(secondsLeft / GRACE_SECONDS) * 100} />
+              </div>
+
+              <Button
+                type="button"
+                size="lg"
+                className="w-full"
+                onClick={handleResumeFromViolation}
+                disabled={isInvalidating}
+              >
+                {isInvalidating ? (
+                  <>
+                    <Loader2 className="animate-spin" />
+                    Invalidating Attempt...
+                  </>
+                ) : supportsFullscreen ? (
+                  <>
+                    <Maximize2 className="size-4" />
+                    Return to Fullscreen Mode
+                  </>
+                ) : (
+                  "Return to Quiz"
+                )}
+              </Button>
+            </CardContent>
+          </Card>
+        </div>
+      )}
     </div>
   );
 }

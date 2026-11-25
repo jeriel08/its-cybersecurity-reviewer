@@ -87,7 +87,9 @@ async function DashboardContent() {
       .single(),
     supabase
       .from("quiz_attempts")
-      .select("id, mode, total_questions, score, status, started_at, completed_at")
+      .select(
+        "id, mode, total_questions, score, status, invalidation_reason, started_at, completed_at"
+      )
       .eq("user_id", user.id)
       .order("started_at", { ascending: false })
       .limit(30),
@@ -98,6 +100,9 @@ async function DashboardContent() {
   const allAttempts = attempts ?? [];
   const activeAttempt = allAttempts.find((a) => a.status === "in_progress");
   const completedAttempts = allAttempts.filter((a) => a.status === "completed");
+  const finishedAttempts = allAttempts.filter(
+    (a) => a.status === "completed" || a.status === "invalidated"
+  );
 
   let activeAnsweredCount = 0;
   if (activeAttempt) {
@@ -290,14 +295,15 @@ async function DashboardContent() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              {completedAttempts.length === 0 ? (
+              {finishedAttempts.length === 0 ? (
                 <div className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
                   No completed quizzes yet. Click <strong>Start Quiz</strong>{" "}
                   above to launch your first 50-item run!
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {completedAttempts.slice(0, 8).map((attempt) => {
+                  {finishedAttempts.slice(0, 8).map((attempt) => {
+                    const isInvalidated = attempt.status === "invalidated";
                     const pct = Math.round(
                       ((attempt.score ?? 0) / attempt.total_questions) * 100
                     );
@@ -318,19 +324,30 @@ async function DashboardContent() {
                               )}
                             </span>
                           </div>
-                          <p className="text-sm font-medium">
-                            {attempt.score ?? 0} / {attempt.total_questions}{" "}
-                            correct
-                          </p>
+                          {isInvalidated ? (
+                            <p className="truncate text-xs text-destructive">
+                              {attempt.invalidation_reason ??
+                                "Attempt invalidated"}
+                            </p>
+                          ) : (
+                            <p className="text-sm font-medium">
+                              {attempt.score ?? 0} / {attempt.total_questions}{" "}
+                              correct
+                            </p>
+                          )}
                         </div>
 
                         <div className="flex items-center gap-2">
-                          <Badge variant={passed ? "success" : "destructive"}>
-                            {pct}%
-                          </Badge>
+                          {isInvalidated ? (
+                            <Badge variant="destructive">Invalidated</Badge>
+                          ) : (
+                            <Badge variant={passed ? "success" : "destructive"}>
+                              {pct}%
+                            </Badge>
+                          )}
                           <Button asChild variant="outline" size="sm">
                             <Link href={`/results/${attempt.id}`}>
-                              Review
+                              {isInvalidated ? "Details" : "Review"}
                               <ArrowRight className="size-3.5" />
                             </Link>
                           </Button>

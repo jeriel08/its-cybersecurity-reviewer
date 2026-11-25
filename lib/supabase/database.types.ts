@@ -145,6 +145,7 @@ export type Database = {
         Row: {
           completed_at: string | null;
           id: string;
+          invalidation_reason: string | null;
           mode: string;
           score: number | null;
           started_at: string;
@@ -155,6 +156,7 @@ export type Database = {
         Insert: {
           completed_at?: string | null;
           id?: string;
+          invalidation_reason?: string | null;
           mode?: string;
           score?: number | null;
           started_at?: string;
@@ -165,6 +167,7 @@ export type Database = {
         Update: {
           completed_at?: string | null;
           id?: string;
+          invalidation_reason?: string | null;
           mode?: string;
           score?: number | null;
           started_at?: string;
@@ -203,7 +206,7 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      [_ in never]: never;
+      hook_restrict_umindanao_email: { Args: { event: Json }; Returns: Json };
     };
     Enums: {
       [_ in never]: never;
@@ -318,11 +321,11 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals;
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
+    : never) = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals;
 }
@@ -338,5 +341,5 @@ export const Constants = {
 } as const;
 
 export type QuizMode = "mixed" | "questions_only" | "terms_only";
-export type QuizStatus = "in_progress" | "completed" | "abandoned";
+export type QuizStatus = "in_progress" | "completed" | "abandoned" | "invalidated";
 export type AnswerSourceType = "question" | "term";
