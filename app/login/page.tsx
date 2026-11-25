@@ -1,0 +1,63 @@
+import { Suspense } from "react";
+import { ShieldCheck } from "lucide-react";
+import { AuthForm } from "@/components/auth/auth-form";
+import { ThemeToggle } from "@/components/theme-toggle";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+
+async function LoginCardContent({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const params = await searchParams;
+  return <AuthForm callbackError={Boolean(params.error)} />;
+}
+
+export default function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  return (
+    <div className="relative flex min-h-screen flex-col items-center justify-center bg-muted/30 px-4 py-12">
+      <div className="absolute top-4 right-4">
+        <ThemeToggle />
+      </div>
+
+      <div className="w-full max-w-md space-y-6">
+        <div className="flex flex-col items-center gap-2 text-center">
+          <div className="flex size-12 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
+            <ShieldCheck className="size-6" />
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight">
+            ITS Cybersecurity Reviewer
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            Practice 50-item randomized quizzes and track your exam readiness.
+          </p>
+        </div>
+
+        <Card>
+          <CardHeader>
+            <CardTitle>Welcome</CardTitle>
+            <CardDescription>
+              Sign in or create an account to save your quiz history and weak
+              areas.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Suspense fallback={<div className="h-64 animate-pulse rounded-md bg-muted" />}>
+              <LoginCardContent searchParams={searchParams} />
+            </Suspense>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}

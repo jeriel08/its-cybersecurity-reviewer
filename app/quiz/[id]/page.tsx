@@ -1,0 +1,116 @@
+import { Suspense } from "react";
+import { notFound, redirect } from "next/navigation";
+import { connection } from "next/server";
+import { AppHeader } from "@/components/app-header";
+import { QuizRunner } from "@/components/quiz/quiz-runner";
+import { Skeleton } from "@/components/ui/skeleton";
+import { parseJsonStringArray } from "@/lib/quiz/generator";
+import type { QuizQuestionItem } from "@/lib/quiz/types";
+import type { AnswerSourceType } from "@/lib/supabase/database.types";
+import { createClient } from "@/lib/supabase/server";
+
+function QuizSkeleton() {
+  return (
+    <div className="min-h-screen bg-background">
+      <div className="h-14 border-b bg-background" />
+      <main className="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6">
+        <Skeleton className="h-20 w-full rounded-xl" />
+        <Skeleton className="h-96 w-full rounded-xl" />
+      </main>
+    </div>
+  );
+}
+
+async function QuizPageContent({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  await connection();
+  const { id } = await params;
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    redirect("/login");
+  }
+
+  const [{ data: profile }, { data: attempt }, { data: answers }] =
+    await Promise.all([
+      supabase
+        .from("profiles")
+        .select("display_name")
+        .eq("id", user.id)
+        .single(),
+      supabase
+        .from("quiz_attempts")
+        .select("id, mode, status, started_at, total_questions")
+        .eq("id", id)
+        .eq("user_id", user.id)
+        .single(),
+      supabase
+        .from("attempt_answers")
+        .select(
+          "id, position, source_type, category, prompt, options, selected_option_index, is_flagged"
+        )
+        .eq("attempt_id", id)
+        .eq("user_id", user.id)
+        .order("position", { ascending: true }),
+    ]);
+
+  if (!attempt) {
+    notFound();
+  }
+
+  if (attempt.status === "completed") {
+    redirect(`/results/${attempt.id}`);
+  }
+
+  if (attempt.status === "abandoned") {
+    redirect("/");
+  }
+
+  const items: QuizQuestionItem[] = (answers ?? []).map((row) => ({
+    id: row.id,
+    position: row.position,
+    sourceType: row.source_type as AnswerSourceType,
+    category: row.category,
+    prompt: row.prompt,
+    options: parseJsonStringArray(row.options),
+    selectedOptionIndex: row.selected_option_index,
+    isFlagged: row.is_flagged,
+  }));
+
+  if (items.length === 0) {
+    notFound();
+  }
+
+  const displayName =
+    profile?.display_name ?? user.email?.split("@")[0] ?? "Student";
+
+  return (
+    <div className="min-h-screen bg-background">
+      <AppHeader displayName={displayName} />
+      <QuizRunner
+        attemptId={attempt.id}
+        mode={attempt.mode}
+        startedAt={attempt.started_at}
+        initialItems={items}
+      />
+    </div>
+  );
+}
+
+export default function QuizPage({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}) {
+  return (
+    <Suspense fallback={<QuizSkeleton />}>
+      <QuizPageContent params={params} />
+    </Suspense>
+  );
+}
