@@ -2,16 +2,7 @@
 
 import { useMemo, useState, useTransition } from "react";
 import Link from "next/link";
-import {
-  AlertTriangle,
-  ArrowLeft,
-  CheckCircle2,
-  Flag,
-  HelpCircle,
-  Loader2,
-  RotateCcw,
-  XCircle,
-} from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { startNavigationProgress } from "@/lib/navigation-progress";
 import { startQuizAttempt } from "@/lib/quiz/actions";
 import {
@@ -20,7 +11,6 @@ import {
   type QuizAttemptSummary,
   type ReviewedAnswerItem,
 } from "@/lib/quiz/types";
-import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -30,10 +20,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
-
-const OPTION_LETTERS = ["A", "B", "C", "D"] as const;
+import { CategoryPerformanceCard } from "@/components/results/category-performance-card";
+import { InvalidatedResultView } from "@/components/results/invalidated-result-view";
+import { ResultsSummaryCard } from "@/components/results/results-summary-card";
+import { ReviewedQuestionCard } from "@/components/results/reviewed-question-card";
 
 type FilterTab = "all" | "incorrect" | "correct" | "unanswered" | "flagged";
 
@@ -111,61 +102,11 @@ export function ResultsReview({
 
   if (attempt.status === "invalidated") {
     return (
-      <main className="mx-auto max-w-3xl space-y-5 px-3 py-5 sm:space-y-6 sm:px-6 sm:py-8">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <Button asChild variant="ghost" size="sm">
-            <Link href="/">
-              <ArrowLeft className="size-4" />
-              Back to Dashboard
-            </Link>
-          </Button>
-          <Badge variant="secondary">{formatQuizModeLabel(attempt.mode)}</Badge>
-        </div>
-
-        <Card className="border-destructive/40 bg-destructive/5">
-          <CardHeader className="gap-4">
-            <div className="flex items-center gap-3">
-              <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-destructive/15 text-destructive">
-                <AlertTriangle className="size-5" />
-              </div>
-              <div className="space-y-1">
-                <Badge variant="destructive">Attempt Invalidated</Badge>
-                <CardTitle className="text-2xl">Quiz Invalidated</CardTitle>
-              </div>
-            </div>
-
-            <CardDescription className="text-sm text-foreground/85">
-              {attempt.invalidationReason ??
-                "You left fullscreen mode or switched away from the exam window for longer than 30 seconds."}
-            </CardDescription>
-
-            <p className="text-xs text-muted-foreground">
-              Scores and answer keys are withheld for invalidated attempts to
-              protect exam integrity. Start a fresh randomized quiz whenever
-              you are ready.
-            </p>
-
-            <Button
-              size="lg"
-              onClick={handleStartAnother}
-              disabled={isPending}
-              className="h-auto min-h-10 w-full whitespace-normal py-2.5 text-center text-sm sm:text-base"
-            >
-              {isPending ? (
-                <>
-                  <Loader2 className="animate-spin" />
-                  Generating New Set...
-                </>
-              ) : (
-                <>
-                  <RotateCcw className="size-4" />
-                  Start Another {total}-Item Quiz
-                </>
-              )}
-            </Button>
-          </CardHeader>
-        </Card>
-      </main>
+      <InvalidatedResultView
+        attempt={attempt}
+        isPending={isPending}
+        onStartAnother={handleStartAnother}
+      />
     );
   }
 
@@ -187,109 +128,28 @@ export function ResultsReview({
         </div>
       </div>
 
-      <Card className="border-primary/20 bg-gradient-to-br from-card to-muted/40">
-        <CardHeader className="gap-4">
-          <div className="space-y-2">
-            <Badge variant={passed ? "success" : "destructive"}>
-              {passed ? "Exam Ready (≥ 70%)" : "Keep Practicing (< 70%)"}
-            </Badge>
-            <CardTitle className="text-3xl font-bold tracking-tight sm:text-4xl">
-              {score} / {total}{" "}
-              <span className="text-muted-foreground font-semibold">
-                ({pct}%)
-              </span>
-            </CardTitle>
-            <CardDescription>
-              Review every question below, or start a brand-new pure random set
-              from the 150-item and 17-term bank.
-            </CardDescription>
-          </div>
+      <ResultsSummaryCard
+        total={total}
+        score={score}
+        pct={pct}
+        passed={passed}
+        correctCount={correctCount}
+        incorrectCount={incorrectCount}
+        unansweredCount={unansweredCount}
+        flaggedCount={flaggedCount}
+        isPending={isPending}
+        onStartAnother={handleStartAnother}
+      />
 
-          <Button
-            size="lg"
-            onClick={handleStartAnother}
-            disabled={isPending}
-            className="h-auto min-h-10 w-full whitespace-normal py-2.5 text-center text-sm sm:text-base"
-          >
-            {isPending ? (
-              <>
-                <Loader2 className="animate-spin" />
-                Generating New Set...
-              </>
-            ) : (
-              <>
-                <RotateCcw className="size-4" />
-                Start Another {total}-Item Quiz
-              </>
-            )}
-          </Button>
-        </CardHeader>
-
-        <CardContent>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-lg border bg-background/70 p-3">
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <CheckCircle2 className="size-3.5 text-success" />
-                Correct
-              </div>
-              <div className="mt-1 text-xl font-bold">{correctCount}</div>
-            </div>
-            <div className="rounded-lg border bg-background/70 p-3">
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <XCircle className="size-3.5 text-destructive" />
-                Incorrect
-              </div>
-              <div className="mt-1 text-xl font-bold">{incorrectCount}</div>
-            </div>
-            <div className="rounded-lg border bg-background/70 p-3">
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <HelpCircle className="size-3.5 text-muted-foreground" />
-                Unanswered
-              </div>
-              <div className="mt-1 text-xl font-bold">{unansweredCount}</div>
-            </div>
-            <div className="rounded-lg border bg-background/70 p-3">
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                <Flag className="size-3.5 text-amber-500" />
-                Flagged
-              </div>
-              <div className="mt-1 text-xl font-bold">{flaggedCount}</div>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-lg">Performance by Category</CardTitle>
-          <CardDescription>
-            Domains sorted from lowest to highest accuracy in this attempt.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {categoryStats.map((cat) => (
-              <div key={cat.category} className="min-w-0 space-y-1.5">
-                <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="min-w-0 flex-1 truncate font-medium">
-                    {cat.category}
-                  </span>
-                  <span className="shrink-0 text-muted-foreground">
-                    {cat.correct}/{cat.total} ({cat.accuracy}%)
-                  </span>
-                </div>
-                <Progress value={cat.accuracy} />
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
+      <CategoryPerformanceCard categoryStats={categoryStats} />
 
       <Card>
         <CardHeader className="gap-4">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <CardTitle className="text-lg">Question-by-Question Review</CardTitle>
+              <CardTitle className="text-lg">
+                Question-by-Question Review
+              </CardTitle>
               <CardDescription>
                 Showing {filteredAnswers.length} of {answers.length} items.
               </CardDescription>
@@ -338,113 +198,9 @@ export function ResultsReview({
               No questions match this filter.
             </div>
           ) : (
-            filteredAnswers.map((item) => {
-              const isUnanswered = item.selectedOptionIndex === null;
-              return (
-                <div
-                  key={item.id}
-                  className="space-y-3 rounded-xl border bg-background p-3.5 sm:p-5"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                      <Badge variant="outline">#{item.position}</Badge>
-                      <Badge
-                        variant="secondary"
-                        className="max-w-full whitespace-normal text-left"
-                      >
-                        {item.category}
-                      </Badge>
-                      <Badge variant="outline">
-                        {item.sourceType === "term" ? "Term Item" : "Exam Item"}
-                      </Badge>
-                      {item.isFlagged && (
-                        <Badge variant="outline" className="gap-1">
-                          <Flag className="size-3 fill-amber-500 text-amber-500" />
-                          Flagged
-                        </Badge>
-                      )}
-                    </div>
-
-                    {item.isCorrect ? (
-                      <Badge variant="success" className="gap-1">
-                        <CheckCircle2 className="size-3" />
-                        Correct
-                      </Badge>
-                    ) : isUnanswered ? (
-                      <Badge variant="destructive" className="gap-1">
-                        <HelpCircle className="size-3" />
-                        Unanswered
-                      </Badge>
-                    ) : (
-                      <Badge variant="destructive" className="gap-1">
-                        <XCircle className="size-3" />
-                        Incorrect
-                      </Badge>
-                    )}
-                  </div>
-
-                  <p className="font-medium leading-relaxed break-words">
-                    {item.prompt}
-                  </p>
-
-                  <div className="grid gap-2">
-                    {item.options.map((optText, idx) => {
-                      const isCorrectOption = idx === item.correctOptionIndex;
-                      const isUserSelected = idx === item.selectedOptionIndex;
-
-                      return (
-                        <div
-                          key={`${item.id}-opt-${idx}`}
-                          className={cn(
-                            "flex flex-col gap-1.5 rounded-lg border px-3 py-2.5 text-sm sm:flex-row sm:items-start sm:justify-between sm:gap-3 sm:px-3.5",
-                            isCorrectOption
-                              ? "border-success/50 bg-success/10 text-foreground"
-                              : isUserSelected
-                                ? "border-destructive/50 bg-destructive/10 text-foreground"
-                                : "border-border bg-muted/20 text-muted-foreground"
-                          )}
-                        >
-                          <div className="flex min-w-0 items-start gap-2.5">
-                            <span
-                              className={cn(
-                                "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded border text-xs font-semibold",
-                                isCorrectOption
-                                  ? "border-success bg-success text-success-foreground"
-                                  : isUserSelected
-                                    ? "border-destructive bg-destructive text-destructive-foreground"
-                                    : "border-border bg-background"
-                              )}
-                            >
-                              {OPTION_LETTERS[idx]}
-                            </span>
-                            <span className="min-w-0 break-words leading-relaxed">
-                              {optText}
-                            </span>
-                          </div>
-
-                          {(isCorrectOption || isUserSelected) && (
-                            <div className="shrink-0 pl-8 text-xs font-medium sm:pl-0 sm:pt-0.5">
-                              {isCorrectOption && (
-                                <span className="text-success">
-                                  {isUserSelected
-                                    ? "Your answer ✓"
-                                    : "Correct answer"}
-                                </span>
-                              )}
-                              {!isCorrectOption && isUserSelected && (
-                                <span className="text-destructive">
-                                  Your answer
-                                </span>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })
+            filteredAnswers.map((item) => (
+              <ReviewedQuestionCard key={item.id} item={item} />
+            ))
           )}
         </CardContent>
       </Card>
