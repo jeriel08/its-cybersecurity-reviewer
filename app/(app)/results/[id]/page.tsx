@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
-import { AppHeader } from "@/components/app-header";
 import { ResultsReview } from "@/components/results/results-review";
 import { Skeleton } from "@/components/ui/skeleton";
 import { parseJsonStringArray } from "@/lib/quiz/generator";
@@ -10,6 +9,7 @@ import type {
   QuizAttemptSummary,
   ReviewedAnswerItem,
 } from "@/lib/quiz/types";
+import { getVerifiedAuthUser } from "@/lib/supabase/auth";
 import type {
   AnswerSourceType,
   QuizMode,
@@ -19,14 +19,11 @@ import { createClient } from "@/lib/supabase/server";
 
 function ResultsSkeleton() {
   return (
-    <div className="min-h-screen bg-background">
-      <div className="h-14 border-b bg-background" />
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
-        <Skeleton className="h-44 w-full rounded-xl" />
-        <Skeleton className="h-56 w-full rounded-xl" />
-        <Skeleton className="h-96 w-full rounded-xl" />
-      </main>
-    </div>
+    <main className="mx-auto max-w-6xl space-y-5 px-3 py-5 sm:space-y-6 sm:px-6 sm:py-8">
+      <Skeleton className="h-44 w-full rounded-xl" />
+      <Skeleton className="h-56 w-full rounded-xl" />
+      <Skeleton className="h-96 w-full rounded-xl" />
+    </main>
   );
 }
 
@@ -38,38 +35,30 @@ async function ResultsPageContent({
   await connection();
   const { id } = await params;
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getVerifiedAuthUser(supabase);
 
   if (!user) {
     redirect("/login");
   }
 
-  const [{ data: profile }, { data: attemptRow }, { data: answerRows }] =
-    await Promise.all([
-      supabase
-        .from("profiles")
-        .select("display_name")
-        .eq("id", user.id)
-        .single(),
-      supabase
-        .from("quiz_attempts")
-        .select(
-          "id, mode, total_questions, score, status, invalidation_reason, started_at, completed_at"
-        )
-        .eq("id", id)
-        .eq("user_id", user.id)
-        .single(),
-      supabase
-        .from("attempt_answers")
-        .select(
-          "id, position, source_type, category, prompt, options, correct_option_index, selected_option_index, is_correct, is_flagged"
-        )
-        .eq("attempt_id", id)
-        .eq("user_id", user.id)
-        .order("position", { ascending: true }),
-    ]);
+  const [{ data: attemptRow }, { data: answerRows }] = await Promise.all([
+    supabase
+      .from("quiz_attempts")
+      .select(
+        "id, mode, total_questions, score, status, invalidation_reason, started_at, completed_at"
+      )
+      .eq("id", id)
+      .eq("user_id", user.id)
+      .single(),
+    supabase
+      .from("attempt_answers")
+      .select(
+        "id, position, source_type, category, prompt, options, correct_option_index, selected_option_index, is_correct, is_flagged"
+      )
+      .eq("attempt_id", id)
+      .eq("user_id", user.id)
+      .order("position", { ascending: true }),
+  ]);
 
   if (!attemptRow) {
     notFound();
@@ -124,18 +113,12 @@ async function ResultsPageContent({
     }))
     .sort((a, b) => a.accuracy - b.accuracy || b.total - a.total);
 
-  const displayName =
-    profile?.display_name ?? user.email?.split("@")[0] ?? "Student";
-
   return (
-    <div className="min-h-screen bg-background">
-      <AppHeader displayName={displayName} />
-      <ResultsReview
-        attempt={attempt}
-        answers={answers}
-        categoryStats={categoryStats}
-      />
-    </div>
+    <ResultsReview
+      attempt={attempt}
+      answers={answers}
+      categoryStats={categoryStats}
+    />
   );
 }
 

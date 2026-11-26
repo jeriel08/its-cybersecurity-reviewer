@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { Loader2, Play, Shuffle, Sparkles } from "lucide-react";
+import { startNavigationProgress } from "@/lib/navigation-progress";
 import { startQuizAttempt } from "@/lib/quiz/actions";
 import type { QuizMode } from "@/lib/supabase/database.types";
 import { cn } from "@/lib/utils";
@@ -55,6 +56,7 @@ export function StartQuizCard({
     MODE_OPTIONS.find((opt) => opt.value === selectedMode) ?? MODE_OPTIONS[0];
 
   function handleStart() {
+    startNavigationProgress();
     startTransition(async () => {
       await startQuizAttempt(selectedMode);
     });

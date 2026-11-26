@@ -9,7 +9,7 @@ export function Card({
     <div
       data-slot="card"
       className={cn(
-        "bg-card text-card-foreground flex flex-col gap-4 rounded-xl border py-4 shadow-xs sm:gap-6 sm:py-6",
+        "bg-card text-card-foreground flex min-w-0 flex-col gap-4 rounded-xl border py-4 shadow-xs sm:gap-6 sm:py-6",
         className
       )}
       {...props}
@@ -25,7 +25,7 @@ export function CardHeader({
     <div
       data-slot="card-header"
       className={cn(
-        "grid auto-rows-min items-start gap-1.5 px-4 sm:px-6",
+        "grid min-w-0 auto-rows-min items-start gap-1.5 px-4 sm:px-6",
         className
       )}
       {...props}
@@ -66,7 +66,7 @@ export function CardContent({
   return (
     <div
       data-slot="card-content"
-      className={cn("px-4 sm:px-6", className)}
+      className={cn("min-w-0 px-4 sm:px-6", className)}
       {...props}
     />
   );

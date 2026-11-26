@@ -12,6 +12,7 @@ import {
   RotateCcw,
   XCircle,
 } from "lucide-react";
+import { startNavigationProgress } from "@/lib/navigation-progress";
 import { startQuizAttempt } from "@/lib/quiz/actions";
 import {
   formatQuizModeLabel,
@@ -102,6 +103,7 @@ export function ResultsReview({
   }, [answers, categoryFilter, filterTab]);
 
   function handleStartAnother() {
+    startNavigationProgress();
     startTransition(async () => {
       await startQuizAttempt(attempt.mode);
     });
@@ -265,11 +267,13 @@ export function ResultsReview({
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {categoryStats.map((cat) => (
-              <div key={cat.category} className="space-y-1.5">
+              <div key={cat.category} className="min-w-0 space-y-1.5">
                 <div className="flex items-center justify-between gap-2 text-xs">
-                  <span className="truncate font-medium">{cat.category}</span>
+                  <span className="min-w-0 flex-1 truncate font-medium">
+                    {cat.category}
+                  </span>
                   <span className="shrink-0 text-muted-foreground">
                     {cat.correct}/{cat.total} ({cat.accuracy}%)
                   </span>

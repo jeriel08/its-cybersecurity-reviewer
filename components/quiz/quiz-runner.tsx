@@ -24,6 +24,7 @@ import {
   Send,
   ShieldAlert,
 } from "lucide-react";
+import { startNavigationProgress } from "@/lib/navigation-progress";
 import {
   finishQuizAttempt,
   invalidateQuizAttempt,
@@ -68,6 +69,17 @@ import {
 const OPTION_LETTERS = ["A", "B", "C", "D"] as const;
 const GRACE_SECONDS = 30;
 const emptySubscribe = () => () => {};
+const DESKTOP_MEDIA_QUERY = "(min-width: 640px)";
+
+function subscribeDesktopMedia(callback: () => void) {
+  const mql = window.matchMedia(DESKTOP_MEDIA_QUERY);
+  mql.addEventListener("change", callback);
+  return () => mql.removeEventListener("change", callback);
+}
+
+function getDesktopSnapshot() {
+  return window.matchMedia(DESKTOP_MEDIA_QUERY).matches;
+}
 
 type ViolationState = {
   reason: "fullscreen" | "visibility";
@@ -138,11 +150,18 @@ export function QuizRunner({
     () => true
   );
 
+  const isDesktop = useSyncExternalStore(
+    subscribeDesktopMedia,
+    getDesktopSnapshot,
+    () => true
+  );
+
   const triggerInvalidation = useCallback(
     (reason: "fullscreen" | "visibility") => {
       if (invalidatingRef.current || submittingRef.current) return;
       invalidatingRef.current = true;
       setIsInvalidating(true);
+      startNavigationProgress();
 
       const message =
         reason === "fullscreen"
@@ -164,6 +183,7 @@ export function QuizRunner({
     setNavOpen(false);
     setConfirmOpen(false);
     setViolation(null);
+    startNavigationProgress();
 
     startFinishTransition(async () => {
       if (document.fullscreenElement) {
@@ -451,6 +471,7 @@ export function QuizRunner({
 
   function handleConfirmFinish() {
     submittingRef.current = true;
+    startNavigationProgress();
     startFinishTransition(async () => {
       if (document.fullscreenElement) {
         await document.exitFullscreen().catch(() => {});
@@ -655,11 +676,37 @@ export function QuizRunner({
 
       <Card className="flex flex-col justify-between">
         <CardHeader className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
-              <Badge variant="outline">
+          <div className="space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <Badge variant="outline" className="shrink-0">
                 Question {currentItem.position} of {items.length}
               </Badge>
+
+              <Button
+                type="button"
+                variant={currentItem.isFlagged ? "secondary" : "outline"}
+                size="sm"
+                onClick={handleToggleFlag}
+                disabled={isFinishing || isTimeUp || Boolean(violation)}
+                className={cn(
+                  "h-7 shrink-0 gap-1.5 px-2.5 text-xs",
+                  currentItem.isFlagged &&
+                    "border-amber-500/40 bg-amber-500/10 text-amber-700 hover:bg-amber-500/15 dark:text-amber-400"
+                )}
+              >
+                <Flag
+                  className={cn(
+                    "size-3.5",
+                    currentItem.isFlagged
+                      ? "fill-amber-500 text-amber-500"
+                      : "text-muted-foreground"
+                  )}
+                />
+                {currentItem.isFlagged ? "Flagged" : "Flag"}
+              </Button>
+            </div>
+
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5">
               <Badge
                 variant="secondary"
                 className="max-w-full whitespace-normal text-left"
@@ -670,24 +717,6 @@ export function QuizRunner({
                 {currentItem.sourceType === "term" ? "Term Item" : "Exam Item"}
               </Badge>
             </div>
-
-            <Button
-              type="button"
-              variant={currentItem.isFlagged ? "secondary" : "ghost"}
-              size="sm"
-              onClick={handleToggleFlag}
-              disabled={isFinishing || isTimeUp || Boolean(violation)}
-            >
-              <Flag
-                className={cn(
-                  "size-4",
-                  currentItem.isFlagged
-                    ? "fill-amber-500 text-amber-500"
-                    : "text-muted-foreground"
-                )}
-              />
-              {currentItem.isFlagged ? "Flagged" : "Flag"}
-            </Button>
           </div>
 
           <h2 className="text-base font-semibold leading-relaxed break-words sm:text-xl">
@@ -782,10 +811,10 @@ export function QuizRunner({
       <Drawer
         open={navOpen}
         onOpenChange={setNavOpen}
-        swipeDirection="right"
+        swipeDirection={isDesktop ? "right" : "down"}
         showSwipeHandle
       >
-        <DrawerContent className="w-[88vw] max-w-sm">
+        <DrawerContent className="data-[swipe-axis=y]:max-h-[80dvh] data-[swipe-axis=x]:w-[88vw] data-[swipe-axis=x]:max-w-sm">
           <DrawerHeader className="border-b">
             <DrawerTitle>Question Navigator</DrawerTitle>
             <DrawerDescription>
@@ -830,7 +859,7 @@ export function QuizRunner({
             </div>
           </div>
 
-          <DrawerFooter className="border-t">
+          <DrawerFooter className="border-t pb-[max(1rem,env(safe-area-inset-bottom))]">
             <div className="flex flex-wrap gap-3 pb-1 text-xs text-muted-foreground">
               <span className="inline-flex items-center gap-1.5">
                 <span className="size-3 rounded-xs bg-primary" />

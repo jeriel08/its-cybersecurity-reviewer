@@ -1,16 +1,30 @@
+import { Suspense } from "react";
 import Link from "next/link";
-import { BookOpen, LayoutDashboard, LogOut, ShieldCheck } from "lucide-react";
+import { LogOut, ShieldCheck } from "lucide-react";
 import { signOut } from "@/app/login/actions";
+import { AppNavLinks } from "@/components/app-nav-links";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
+import { getCachedUserDisplayName } from "@/lib/data/cached";
+
+async function HeaderUserName() {
+  const displayName = await getCachedUserDisplayName();
+  if (!displayName) {
+    return null;
+  }
+
+  return (
+    <span className="hidden max-w-44 truncate text-sm text-muted-foreground lg:inline">
+      {displayName}
+    </span>
+  );
+}
 
 export function AppHeader({
   displayName,
-  activeNav,
   minimal = false,
 }: {
   displayName?: string | null;
-  activeNav?: "dashboard" | "terms";
   minimal?: boolean;
 }) {
   return (
@@ -22,7 +36,7 @@ export function AppHeader({
               <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                 <ShieldCheck className="size-4" />
               </span>
-              <span className="truncate hidden sm:inline">
+              <span className="hidden truncate sm:inline">
                 ITS Cybersecurity Reviewer
               </span>
               <span className="truncate sm:hidden">ITS Reviewer</span>
@@ -30,49 +44,33 @@ export function AppHeader({
           ) : (
             <Link
               href="/"
+              prefetch={true}
               className="flex min-w-0 items-center gap-2 font-semibold tracking-tight"
             >
               <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
                 <ShieldCheck className="size-4" />
               </span>
-              <span className="truncate hidden sm:inline">
+              <span className="hidden truncate sm:inline">
                 ITS Cybersecurity Reviewer
               </span>
               <span className="truncate sm:hidden">ITS Reviewer</span>
             </Link>
           )}
 
-          {!minimal && (
-            <nav className="hidden items-center gap-1 md:flex">
-              <Button
-                asChild
-                variant={activeNav === "dashboard" ? "secondary" : "ghost"}
-                size="sm"
-              >
-                <Link href="/">
-                  <LayoutDashboard className="size-4" />
-                  <span>Dashboard</span>
-                </Link>
-              </Button>
-              <Button
-                asChild
-                variant={activeNav === "terms" ? "secondary" : "ghost"}
-                size="sm"
-              >
-                <Link href="/terms">
-                  <BookOpen className="size-4" />
-                  <span>Terms &amp; Flashcards</span>
-                </Link>
-              </Button>
-            </nav>
-          )}
+          {!minimal && <AppNavLinks />}
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-          {displayName && (
-            <span className="hidden max-w-44 truncate text-sm text-muted-foreground lg:inline">
-              {displayName}
-            </span>
+          {minimal ? (
+            displayName && (
+              <span className="hidden max-w-44 truncate text-sm text-muted-foreground lg:inline">
+                {displayName}
+              </span>
+            )
+          ) : (
+            <Suspense fallback={null}>
+              <HeaderUserName />
+            </Suspense>
           )}
           <ThemeToggle />
           {!minimal && (
@@ -91,32 +89,7 @@ export function AppHeader({
         </div>
       </div>
 
-      {!minimal && (
-        <nav className="mx-auto flex max-w-6xl items-center gap-1 border-t px-3 py-1.5 md:hidden">
-          <Button
-            asChild
-            variant={activeNav === "dashboard" ? "secondary" : "ghost"}
-            size="sm"
-            className="flex-1"
-          >
-            <Link href="/">
-              <LayoutDashboard className="size-4" />
-              <span>Dashboard</span>
-            </Link>
-          </Button>
-          <Button
-            asChild
-            variant={activeNav === "terms" ? "secondary" : "ghost"}
-            size="sm"
-            className="flex-1"
-          >
-            <Link href="/terms">
-              <BookOpen className="size-4" />
-              <span>Terms &amp; Flashcards</span>
-            </Link>
-          </Button>
-        </nav>
-      )}
+      {!minimal && <AppNavLinks mobile />}
     </header>
   );
 }

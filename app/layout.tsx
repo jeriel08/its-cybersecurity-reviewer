@@ -1,6 +1,8 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Figtree, Geist_Mono } from "next/font/google";
 import { ThemeProvider } from "@/components/theme-provider";
+import { TopLoader } from "@/components/top-loader";
 import "./globals.css";
 
 const figtree = Figtree({
@@ -33,6 +35,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           enableSystem
           disableTransitionOnChange
         >
+          <Suspense fallback={null}>
+            <TopLoader />
+          </Suspense>
           {children}
         </ThemeProvider>
       </body>

@@ -1,37 +1,26 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import { redirect } from "next/navigation";
+import { getCachedQuizBank } from "@/lib/data/cached";
 import { generateQuizItems } from "@/lib/quiz/generator";
 import { gradeAndCompleteAttempt } from "@/lib/quiz/grading";
 import { getQuizExpiresAtMs } from "@/lib/quiz/types";
+import { getVerifiedAuthUser } from "@/lib/supabase/auth";
 import type { QuizMode } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 
 export async function startQuizAttempt(mode: QuizMode = "mixed"): Promise<void> {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getVerifiedAuthUser(supabase);
 
   if (!user) {
     redirect("/login");
   }
 
-  const [{ data: questions, error: qError }, { data: terms, error: tError }] =
-    await Promise.all([
-      supabase.from("questions").select("*"),
-      supabase.from("terms").select("*"),
-    ]);
+  const { questions, terms } = await getCachedQuizBank(supabase);
 
-  if (qError) {
-    throw new Error(`Failed to load questions: ${qError.message}`);
-  }
-  if (tError) {
-    throw new Error(`Failed to load terms: ${tError.message}`);
-  }
-
-  const items = generateQuizItems(questions ?? [], terms ?? [], mode);
+  const items = generateQuizItems(questions, terms, mode);
   if (items.length === 0) {
     throw new Error("No quiz items found in the database.");
   }
@@ -79,6 +68,7 @@ export async function startQuizAttempt(mode: QuizMode = "mixed"): Promise<void> 
     throw new Error(`Failed to save quiz items: ${answersError.message}`);
   }
 
+  updateTag("dashboard");
   revalidatePath("/");
   redirect(`/quiz/${attempt.id}`);
 }
@@ -93,9 +83,7 @@ export async function saveAnswer(
   }
 
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getVerifiedAuthUser(supabase);
 
   if (!user) {
     return { ok: false, error: "Not authenticated." };
@@ -139,9 +127,7 @@ export async function toggleFlag(
   isFlagged: boolean
 ): Promise<{ ok: boolean; error?: string }> {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getVerifiedAuthUser(supabase);
 
   if (!user) {
     return { ok: false, error: "Not authenticated." };
@@ -178,9 +164,7 @@ export async function toggleFlag(
 
 export async function finishQuizAttempt(attemptId: string): Promise<void> {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getVerifiedAuthUser(supabase);
 
   if (!user) {
     redirect("/login");
@@ -207,6 +191,7 @@ export async function finishQuizAttempt(attemptId: string): Promise<void> {
     attempt
   );
 
+  updateTag("dashboard");
   revalidatePath("/");
   revalidatePath(`/quiz/${attemptId}`);
   if (discarded) {
@@ -219,9 +204,7 @@ export async function finishQuizAttempt(attemptId: string): Promise<void> {
 
 export async function abandonQuizAttempt(attemptId: string): Promise<void> {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getVerifiedAuthUser(supabase);
 
   if (!user) {
     redirect("/login");
@@ -234,6 +217,7 @@ export async function abandonQuizAttempt(attemptId: string): Promise<void> {
     .eq("user_id", user.id)
     .eq("status", "in_progress");
 
+  updateTag("dashboard");
   revalidatePath("/");
 }
 
@@ -242,9 +226,7 @@ export async function invalidateQuizAttempt(
   reason: string
 ): Promise<void> {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getVerifiedAuthUser(supabase);
 
   if (!user) {
     redirect("/login");
@@ -285,6 +267,7 @@ export async function invalidateQuizAttempt(
     throw new Error(`Failed to invalidate quiz attempt: ${error.message}`);
   }
 
+  updateTag("dashboard");
   revalidatePath("/");
   revalidatePath(`/quiz/${attemptId}`);
   revalidatePath(`/results/${attemptId}`);

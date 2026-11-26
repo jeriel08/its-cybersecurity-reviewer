@@ -7,6 +7,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { parseJsonStringArray } from "@/lib/quiz/generator";
 import { gradeIfExpired } from "@/lib/quiz/grading";
 import type { QuizQuestionItem } from "@/lib/quiz/types";
+import { getVerifiedAuthUser } from "@/lib/supabase/auth";
 import type { AnswerSourceType } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 
@@ -30,9 +31,7 @@ async function QuizPageContent({
   await connection();
   const { id } = await params;
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getVerifiedAuthUser(supabase);
 
   if (!user) {
     redirect("/login");
@@ -40,11 +39,15 @@ async function QuizPageContent({
 
   const [{ data: profile }, { data: attempt }, { data: answers }] =
     await Promise.all([
-      supabase
-        .from("profiles")
-        .select("display_name")
-        .eq("id", user.id)
-        .single(),
+      user.displayName
+        ? Promise.resolve({
+            data: null as { display_name: string | null } | null,
+          })
+        : supabase
+            .from("profiles")
+            .select("display_name")
+            .eq("id", user.id)
+            .single(),
       supabase
         .from("quiz_attempts")
         .select("id, mode, status, started_at, total_questions")
@@ -54,7 +57,7 @@ async function QuizPageContent({
       supabase
         .from("attempt_answers")
         .select(
-          "id, position, source_type, category, prompt, options, selected_option_index, is_flagged",
+          "id, position, source_type, category, prompt, options, selected_option_index, is_flagged"
         )
         .eq("attempt_id", id)
         .eq("user_id", user.id)
@@ -97,7 +100,10 @@ async function QuizPageContent({
   }
 
   const displayName =
-    profile?.display_name ?? user.email?.split("@")[0] ?? "Student";
+    user.displayName ??
+    profile?.display_name ??
+    user.email?.split("@")[0] ??
+    "Student";
 
   return (
     <div className="min-h-screen bg-background">

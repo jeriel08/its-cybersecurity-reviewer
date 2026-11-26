@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isAllowedEmail } from "@/lib/auth/domain";
 import { getRequestOrigin } from "@/lib/request-origin";
+import { getVerifiedAuthUser } from "@/lib/supabase/auth";
 import type { Database } from "@/lib/supabase/database.types";
 import { getSupabaseEnv, isSupabaseConfigured } from "@/lib/supabase/env";
 
@@ -39,9 +40,7 @@ export async function proxy(request: NextRequest) {
     },
   });
 
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  const user = await getVerifiedAuthUser(supabase);
 
   const { pathname } = request.nextUrl;
   const origin = getRequestOrigin(request);
