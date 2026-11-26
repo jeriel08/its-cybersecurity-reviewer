@@ -6,7 +6,7 @@ import { getVerifiedAuthUser } from "@/lib/supabase/auth";
 import type { Database } from "@/lib/supabase/database.types";
 import { getSupabaseEnv, isSupabaseConfigured } from "@/lib/supabase/env";
 
-const PUBLIC_PATHS = ["/login", "/auth"];
+const PUBLIC_PATHS = ["/login", "/auth", "/privacy", "/terms-of-use"];
 
 function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.some(

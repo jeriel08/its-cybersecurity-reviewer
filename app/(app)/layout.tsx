@@ -1,10 +1,12 @@
+import { AppFooter } from "@/components/app-footer";
 import { AppHeader } from "@/components/app-header";
 
 export default function AppGroupLayout({ children }: LayoutProps<"/">) {
   return (
-    <div className="min-h-screen bg-background">
+    <div className="flex min-h-screen flex-col bg-background">
       <AppHeader />
-      {children}
+      <div className="flex-1">{children}</div>
+      <AppFooter />
     </div>
   );
 }

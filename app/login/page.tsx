@@ -1,5 +1,6 @@
 import { Suspense } from "react";
-import { ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { Info, ShieldCheck } from "lucide-react";
 import { AuthForm } from "@/components/auth/auth-form";
 import { ThemeToggle } from "@/components/theme-toggle";
 import {
@@ -36,7 +37,7 @@ export default function LoginPage({
         <ThemeToggle />
       </div>
 
-      <div className="w-full max-w-md space-y-6">
+      <div className="w-full max-w-md space-y-5">
         <div className="flex flex-col items-center gap-2 text-center">
           <div className="flex size-12 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
             <ShieldCheck className="size-6" />
@@ -70,6 +71,37 @@ export default function LoginPage({
             </Suspense>
           </CardContent>
         </Card>
+
+        <div className="flex items-start gap-2.5 rounded-xl border bg-card/70 px-4 py-3 text-xs leading-relaxed text-muted-foreground">
+          <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+          <p>
+            <span className="font-medium text-foreground">
+              For practice only:
+            </span>{" "}
+            Questions in this reviewer are not guaranteed to appear on the
+            actual ITS Certification Exam. This is an unofficial study tool and
+            is not affiliated with Certiport, Pearson, or the University of
+            Mindanao.
+          </p>
+        </div>
+
+        <p className="text-center text-xs text-muted-foreground">
+          By signing in, you acknowledge our{" "}
+          <Link
+            href="/terms-of-use"
+            className="font-medium text-foreground underline underline-offset-4 hover:text-primary"
+          >
+            Terms &amp; Disclaimer
+          </Link>{" "}
+          and{" "}
+          <Link
+            href="/privacy"
+            className="font-medium text-foreground underline underline-offset-4 hover:text-primary"
+          >
+            Privacy Policy
+          </Link>
+          .
+        </p>
       </div>
     </div>
   );
