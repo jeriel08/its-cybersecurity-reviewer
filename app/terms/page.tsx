@@ -11,7 +11,7 @@ function TermsSkeleton() {
   return (
     <div className="min-h-screen bg-background">
       <div className="h-14 border-b bg-background" />
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-6xl space-y-5 px-3 py-5 sm:space-y-6 sm:px-6 sm:py-8">
         <Skeleton className="h-10 w-64 rounded-lg" />
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <Skeleton className="h-40 rounded-xl" />
@@ -59,7 +59,7 @@ async function TermsPageContent() {
   return (
     <div className="min-h-screen bg-background">
       <AppHeader displayName={displayName} activeNav="terms" />
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-6xl space-y-5 px-3 py-5 sm:space-y-6 sm:px-6 sm:py-8">
         <div>
           <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
             Terms &amp; Frameworks Studio

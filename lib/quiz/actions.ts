@@ -201,10 +201,18 @@ export async function finishQuizAttempt(attemptId: string): Promise<void> {
     redirect(`/results/${attemptId}`);
   }
 
-  await gradeAndCompleteAttempt(supabase, user.id, attempt);
+  const { discarded } = await gradeAndCompleteAttempt(
+    supabase,
+    user.id,
+    attempt
+  );
 
   revalidatePath("/");
   revalidatePath(`/quiz/${attemptId}`);
+  if (discarded) {
+    redirect("/");
+  }
+
   revalidatePath(`/results/${attemptId}`);
   redirect(`/results/${attemptId}`);
 }

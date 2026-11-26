@@ -46,7 +46,7 @@ function DashboardSkeleton() {
   return (
     <div className="min-h-screen bg-background">
       <div className="h-14 border-b bg-background" />
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-6xl space-y-5 px-3 py-5 sm:space-y-6 sm:px-6 sm:py-8">
         <Skeleton className="h-52 w-full rounded-xl" />
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Skeleton className="h-28 rounded-xl" />
@@ -164,7 +164,7 @@ async function DashboardContent() {
     <div className="min-h-screen bg-background">
       <AppHeader displayName={displayName} activeNav="dashboard" />
 
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-6xl space-y-5 px-3 py-5 sm:space-y-6 sm:px-6 sm:py-8">
         <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-end">
           <div>
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
@@ -203,16 +203,22 @@ async function DashboardContent() {
                   answered
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
                 <form
                   action={abandonQuizAttempt.bind(null, activeAttempt.id)}
+                  className="w-full sm:w-auto"
                 >
-                  <Button type="submit" variant="ghost" size="sm">
+                  <Button
+                    type="submit"
+                    variant="ghost"
+                    size="sm"
+                    className="w-full sm:w-auto"
+                  >
                     <Trash2 className="size-4" />
                     Discard
                   </Button>
                 </form>
-                <Button asChild size="sm">
+                <Button asChild size="sm" className="w-full sm:w-auto">
                   <Link href={`/quiz/${activeAttempt.id}`}>
                     <PlayCircle className="size-4" />
                     Resume Quiz
@@ -223,7 +229,7 @@ async function DashboardContent() {
           </Card>
         )}
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between pb-2">
               <CardDescription>Completed Quizzes</CardDescription>
@@ -311,7 +317,7 @@ async function DashboardContent() {
                     return (
                       <div
                         key={attempt.id}
-                        className="flex items-center justify-between gap-3 rounded-lg border p-3"
+                        className="flex flex-col gap-2.5 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between sm:gap-3"
                       >
                         <div className="min-w-0 space-y-1">
                           <div className="flex flex-wrap items-center gap-2">
@@ -337,7 +343,7 @@ async function DashboardContent() {
                           )}
                         </div>
 
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center justify-between gap-2 sm:justify-end">
                           {isInvalidated ? (
                             <Badge variant="destructive">Invalidated</Badge>
                           ) : (

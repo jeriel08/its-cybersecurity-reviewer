@@ -109,7 +109,7 @@ export function ResultsReview({
 
   if (attempt.status === "invalidated") {
     return (
-      <main className="mx-auto max-w-3xl space-y-6 px-4 py-8 sm:px-6">
+      <main className="mx-auto max-w-3xl space-y-5 px-3 py-5 sm:space-y-6 sm:px-6 sm:py-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Button asChild variant="ghost" size="sm">
             <Link href="/">
@@ -147,7 +147,7 @@ export function ResultsReview({
               size="lg"
               onClick={handleStartAnother}
               disabled={isPending}
-              className="w-full"
+              className="h-auto min-h-10 w-full whitespace-normal py-2.5 text-center text-sm sm:text-base"
             >
               {isPending ? (
                 <>
@@ -168,7 +168,7 @@ export function ResultsReview({
   }
 
   return (
-    <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 sm:px-6">
+    <main className="mx-auto max-w-6xl space-y-5 px-3 py-5 sm:space-y-6 sm:px-6 sm:py-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Button asChild variant="ghost" size="sm">
           <Link href="/">
@@ -207,7 +207,7 @@ export function ResultsReview({
             size="lg"
             onClick={handleStartAnother}
             disabled={isPending}
-            className="w-full"
+            className="h-auto min-h-10 w-full whitespace-normal py-2.5 text-center text-sm sm:text-base"
           >
             {isPending ? (
               <>
@@ -295,7 +295,7 @@ export function ResultsReview({
               aria-label="Filter by category"
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className="h-9 rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]"
+              className="h-9 w-full max-w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px] sm:w-auto"
             >
               <option value="ALL">All Categories</option>
               {categories.map((cat) => (
@@ -310,7 +310,7 @@ export function ResultsReview({
             value={filterTab}
             onValueChange={(value) => setFilterTab(value as FilterTab)}
           >
-            <TabsList className="flex-wrap h-auto">
+            <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 sm:inline-flex sm:w-fit">
               <TabsTrigger value="all">All ({answers.length})</TabsTrigger>
               <TabsTrigger value="incorrect">
                 Incorrect ({incorrectCount})
@@ -339,12 +339,17 @@ export function ResultsReview({
               return (
                 <div
                   key={item.id}
-                  className="space-y-3 rounded-xl border bg-background p-4 sm:p-5"
+                  className="space-y-3 rounded-xl border bg-background p-3.5 sm:p-5"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                       <Badge variant="outline">#{item.position}</Badge>
-                      <Badge variant="secondary">{item.category}</Badge>
+                      <Badge
+                        variant="secondary"
+                        className="max-w-full whitespace-normal text-left"
+                      >
+                        {item.category}
+                      </Badge>
                       <Badge variant="outline">
                         {item.sourceType === "term" ? "Term Item" : "Exam Item"}
                       </Badge>
@@ -374,7 +379,9 @@ export function ResultsReview({
                     )}
                   </div>
 
-                  <p className="font-medium leading-relaxed">{item.prompt}</p>
+                  <p className="font-medium leading-relaxed break-words">
+                    {item.prompt}
+                  </p>
 
                   <div className="grid gap-2">
                     {item.options.map((optText, idx) => {
@@ -385,7 +392,7 @@ export function ResultsReview({
                         <div
                           key={`${item.id}-opt-${idx}`}
                           className={cn(
-                            "flex items-start justify-between gap-3 rounded-lg border px-3.5 py-2.5 text-sm",
+                            "flex flex-col gap-1.5 rounded-lg border px-3 py-2.5 text-sm sm:flex-row sm:items-start sm:justify-between sm:gap-3 sm:px-3.5",
                             isCorrectOption
                               ? "border-success/50 bg-success/10 text-foreground"
                               : isUserSelected
@@ -393,7 +400,7 @@ export function ResultsReview({
                                 : "border-border bg-muted/20 text-muted-foreground"
                           )}
                         >
-                          <div className="flex items-start gap-2.5">
+                          <div className="flex min-w-0 items-start gap-2.5">
                             <span
                               className={cn(
                                 "mt-0.5 flex size-6 shrink-0 items-center justify-center rounded border text-xs font-semibold",
@@ -406,19 +413,27 @@ export function ResultsReview({
                             >
                               {OPTION_LETTERS[idx]}
                             </span>
-                            <span className="leading-relaxed">{optText}</span>
+                            <span className="min-w-0 break-words leading-relaxed">
+                              {optText}
+                            </span>
                           </div>
 
-                          <div className="shrink-0 pt-0.5 text-xs font-medium">
-                            {isCorrectOption && (
-                              <span className="text-success">
-                                {isUserSelected ? "Your answer ✓" : "Correct answer"}
-                              </span>
-                            )}
-                            {!isCorrectOption && isUserSelected && (
-                              <span className="text-destructive">Your answer</span>
-                            )}
-                          </div>
+                          {(isCorrectOption || isUserSelected) && (
+                            <div className="shrink-0 pl-8 text-xs font-medium sm:pl-0 sm:pt-0.5">
+                              {isCorrectOption && (
+                                <span className="text-success">
+                                  {isUserSelected
+                                    ? "Your answer ✓"
+                                    : "Correct answer"}
+                                </span>
+                              )}
+                              {!isCorrectOption && isUserSelected && (
+                                <span className="text-destructive">
+                                  Your answer
+                                </span>
+                              )}
+                            </div>
+                          )}
                         </div>
                       );
                     })}

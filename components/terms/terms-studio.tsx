@@ -114,8 +114,8 @@ export function TermsStudio({ terms }: { terms: TermEntry[] }) {
 
   return (
     <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <TabsList>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <TabsList className="grid w-full grid-cols-2 sm:inline-flex sm:w-fit">
           <TabsTrigger value="glossary">Glossary ({terms.length})</TabsTrigger>
           <TabsTrigger value="flashcards">Flashcards</TabsTrigger>
         </TabsList>
@@ -166,12 +166,12 @@ export function TermsStudio({ terms }: { terms: TermEntry[] }) {
       <TabsContent value="flashcards" className="space-y-6">
         {currentCard && (
           <div className="mx-auto max-w-2xl space-y-5">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
               <div className="space-y-1">
                 <span className="text-sm font-medium">
                   Mastered {masteredIds.size} of {deck.length}
                 </span>
-                <Progress value={masteredPct} className="h-2 w-48" />
+                <Progress value={masteredPct} className="h-2 w-full sm:w-48" />
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -216,10 +216,10 @@ export function TermsStudio({ terms }: { terms: TermEntry[] }) {
               type="button"
               onClick={() => setIsFlipped((prev) => !prev)}
               className={cn(
-                "flex min-h-72 w-full flex-col items-center justify-center gap-4 rounded-2xl border bg-card p-8 text-center shadow-xs transition-all hover:border-primary/40 cursor-pointer"
+                "flex min-h-60 w-full flex-col items-center justify-center gap-4 rounded-2xl border bg-card p-5 text-center shadow-xs transition-all hover:border-primary/40 cursor-pointer sm:min-h-72 sm:p-8"
               )}
             >
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center justify-center gap-2">
                 <Badge variant="outline">
                   Card {cardIndex + 1} of {deck.length}
                 </Badge>
@@ -233,46 +233,41 @@ export function TermsStudio({ terms }: { terms: TermEntry[] }) {
 
               {termFirst ? (
                 isFlipped ? (
-                  <div className="space-y-2">
-                    <p className="text-xl font-semibold">
+                  <div className="space-y-2 break-words">
+                    <p className="text-lg font-semibold sm:text-xl">
                       {currentCard.fullName}
                     </p>
-                    <p className="text-base text-muted-foreground">
+                    <p className="text-sm text-muted-foreground sm:text-base">
                       {currentCard.purpose}
                     </p>
                   </div>
                 ) : (
-                  <p className="text-3xl font-bold tracking-tight sm:text-4xl">
+                  <p className="text-2xl font-bold tracking-tight break-words sm:text-4xl">
                     {currentCard.term}
                   </p>
                 )
               ) : isFlipped ? (
-                <div className="space-y-2">
-                  <p className="text-3xl font-bold tracking-tight sm:text-4xl">
+                <div className="space-y-2 break-words">
+                  <p className="text-2xl font-bold tracking-tight sm:text-4xl">
                     {currentCard.term}
                   </p>
-                  <p className="text-base text-muted-foreground">
+                  <p className="text-sm text-muted-foreground sm:text-base">
                     {currentCard.fullName}
                   </p>
                 </div>
               ) : (
-                <p className="text-xl font-medium leading-relaxed">
+                <p className="text-lg font-medium leading-relaxed break-words sm:text-xl">
                   {currentCard.purpose}
                 </p>
               )}
 
               <span className="text-xs text-muted-foreground">
-                Click card or press Space to flip
+                Tap card or press Space to flip
               </span>
             </button>
 
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <Button type="button" variant="outline" onClick={goPrev}>
-                <ChevronLeft className="size-4" />
-                Previous
-              </Button>
-
-              <div className="flex items-center gap-2">
+            <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="grid grid-cols-2 gap-2 sm:order-2 sm:flex">
                 <Button
                   type="button"
                   variant="outline"
@@ -289,10 +284,27 @@ export function TermsStudio({ terms }: { terms: TermEntry[] }) {
                 </Button>
               </div>
 
-              <Button type="button" variant="outline" onClick={goNext}>
-                Next
-                <ChevronRight className="size-4" />
-              </Button>
+              <div className="grid grid-cols-2 gap-2 sm:contents">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={goPrev}
+                  className="sm:order-1"
+                >
+                  <ChevronLeft className="size-4" />
+                  Previous
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={goNext}
+                  className="sm:order-3"
+                >
+                  Next
+                  <ChevronRight className="size-4" />
+                </Button>
+              </div>
             </div>
           </div>
         )}

@@ -73,7 +73,11 @@ async function QuizPageContent({
     redirect("/");
   }
 
-  if (await gradeIfExpired(supabase, user.id, attempt)) {
+  const expiredState = await gradeIfExpired(supabase, user.id, attempt);
+  if (expiredState === "discarded") {
+    redirect("/");
+  }
+  if (expiredState === "completed") {
     redirect(`/results/${attempt.id}`);
   }
 

@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
   /* config options here */
+  allowedDevOrigins: ["making-bagel-riveting.ngrok-free.dev"],
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

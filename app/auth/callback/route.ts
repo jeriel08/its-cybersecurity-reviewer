@@ -1,14 +1,16 @@
 import { NextResponse } from "next/server";
 import { ALLOWED_EMAIL_DOMAIN, isAllowedEmail } from "@/lib/auth/domain";
+import { getRequestOrigin } from "@/lib/request-origin";
 import { createClient } from "@/lib/supabase/server";
 
 export async function GET(request: Request) {
-  const { searchParams, origin } = new URL(request.url);
+  const { searchParams } = new URL(request.url);
+  const origin = getRequestOrigin(request);
   const code = searchParams.get("code");
   const oauthError = searchParams.get("error");
   const oauthErrorDescription = searchParams.get("error_description") ?? "";
   const next = searchParams.get("next") ?? "/";
-  const safeNext = next.startsWith("/") ? next : "/";
+  const safeNext = next.startsWith("/") && !next.startsWith("//") ? next : "/";
 
   if (oauthError) {
     const mapped = oauthErrorDescription

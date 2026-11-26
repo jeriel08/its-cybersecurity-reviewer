@@ -556,26 +556,44 @@ export function QuizRunner({
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6 exam-protected select-none">
-      <div className="flex flex-col gap-4 rounded-xl border bg-card p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="secondary">{formatQuizModeLabel(mode)}</Badge>
-            <span className="text-sm font-medium">
-              {answeredCount} of {items.length} answered
-            </span>
-            {flaggedCount > 0 && (
-              <Badge variant="outline" className="gap-1">
-                <Flag className="size-3 text-amber-500" />
-                {flaggedCount} flagged
-              </Badge>
-            )}
+    <div className="mx-auto max-w-3xl space-y-4 px-3 py-4 sm:space-y-6 sm:px-6 sm:py-6 exam-protected select-none">
+      <div className="flex flex-col gap-3 rounded-xl border bg-card p-3.5 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:p-4">
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+              <Badge variant="secondary">{formatQuizModeLabel(mode)}</Badge>
+              <span className="text-xs font-medium sm:text-sm">
+                {answeredCount} of {items.length} answered
+              </span>
+              {flaggedCount > 0 && (
+                <Badge variant="outline" className="gap-1">
+                  <Flag className="size-3 text-amber-500" />
+                  {flaggedCount} flagged
+                </Badge>
+              )}
+            </div>
+
+            <div
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-mono font-medium sm:hidden",
+                isCriticalTime
+                  ? "border-destructive/50 bg-destructive/10 text-destructive animate-pulse"
+                  : isLowTime
+                    ? "border-amber-500/50 bg-amber-500/10 text-amber-600 dark:text-amber-400"
+                    : "text-muted-foreground"
+              )}
+            >
+              <Clock className="size-3.5" />
+              {remainingSeconds !== null
+                ? formatCountdown(remainingSeconds)
+                : "--:--"}
+            </div>
           </div>
-          <Progress value={progressPct} className="h-2 sm:w-64" />
+          <Progress value={progressPct} className="h-2 w-full sm:w-64" />
         </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-2.5 sm:justify-end">
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:justify-end sm:gap-2.5">
+          <div className="hidden items-center gap-2 text-xs text-muted-foreground sm:flex">
             {saveState === "saving" && <span>Saving...</span>}
             {saveState === "saved" && (
               <span className="inline-flex items-center gap-1 text-success">
@@ -589,7 +607,7 @@ export function QuizRunner({
 
           <div
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-mono font-medium",
+              "hidden items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-mono font-medium sm:inline-flex",
               isCriticalTime
                 ? "border-destructive/50 bg-destructive/10 text-destructive animate-pulse"
                 : isLowTime
@@ -603,43 +621,51 @@ export function QuizRunner({
               : "--:--"}
           </div>
 
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => setNavOpen(true)}
-            disabled={isFinishing || isTimeUp || Boolean(violation)}
-            className="relative"
-          >
-            <LayoutGrid className="size-3.5" />
-            <span>
-              Navigator ({answeredCount}/{items.length})
-            </span>
-            {flaggedCount > 0 && (
-              <span aria-hidden className="size-2 rounded-full bg-amber-500" />
-            )}
-          </Button>
+          <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setNavOpen(true)}
+              disabled={isFinishing || isTimeUp || Boolean(violation)}
+              className="relative w-full sm:w-auto"
+            >
+              <LayoutGrid className="size-3.5" />
+              <span>
+                Navigator ({answeredCount}/{items.length})
+              </span>
+              {flaggedCount > 0 && (
+                <span aria-hidden className="size-2 rounded-full bg-amber-500" />
+              )}
+            </Button>
 
-          <Button
-            variant="default"
-            size="sm"
-            onClick={() => setConfirmOpen(true)}
-            disabled={isFinishing || isTimeUp || Boolean(violation)}
-          >
-            <Send className="size-3.5" />
-            End Test
-          </Button>
+            <Button
+              variant="default"
+              size="sm"
+              onClick={() => setConfirmOpen(true)}
+              disabled={isFinishing || isTimeUp || Boolean(violation)}
+              className="w-full sm:w-auto"
+            >
+              <Send className="size-3.5" />
+              End Test
+            </Button>
+          </div>
         </div>
       </div>
 
       <Card className="flex flex-col justify-between">
         <CardHeader className="space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5 sm:gap-2">
               <Badge variant="outline">
                 Question {currentItem.position} of {items.length}
               </Badge>
-              <Badge variant="secondary">{currentItem.category}</Badge>
+              <Badge
+                variant="secondary"
+                className="max-w-full whitespace-normal text-left"
+              >
+                {currentItem.category}
+              </Badge>
               <Badge variant="outline">
                 {currentItem.sourceType === "term" ? "Term Item" : "Exam Item"}
               </Badge>
@@ -664,13 +690,13 @@ export function QuizRunner({
             </Button>
           </div>
 
-          <h2 className="text-lg font-semibold leading-relaxed sm:text-xl">
+          <h2 className="text-base font-semibold leading-relaxed break-words sm:text-xl">
             {currentItem.prompt}
           </h2>
         </CardHeader>
 
-        <CardContent className="space-y-6">
-          <div className="grid gap-3">
+        <CardContent className="space-y-5 sm:space-y-6">
+          <div className="grid gap-2.5 sm:gap-3">
             {currentItem.options.map((optionText, idx) => {
               const isSelected = currentItem.selectedOptionIndex === idx;
               return (
@@ -680,7 +706,7 @@ export function QuizRunner({
                   disabled={isFinishing || isTimeUp || Boolean(violation)}
                   onClick={() => handleSelectOption(idx)}
                   className={cn(
-                    "flex w-full items-start gap-3 rounded-lg border p-4 text-left transition-all cursor-pointer",
+                    "flex w-full items-start gap-3 rounded-lg border p-3 text-left transition-all cursor-pointer sm:p-4",
                     isSelected
                       ? "border-primary bg-primary/10 ring-1 ring-primary"
                       : "border-border bg-background hover:bg-accent/60"
@@ -696,7 +722,7 @@ export function QuizRunner({
                   >
                     {OPTION_LETTERS[idx]}
                   </span>
-                  <span className="pt-0.5 text-sm leading-relaxed sm:text-base">
+                  <span className="min-w-0 break-words pt-0.5 text-sm leading-relaxed sm:text-base">
                     {optionText}
                   </span>
                 </button>
@@ -704,7 +730,7 @@ export function QuizRunner({
             })}
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+          <div className="grid grid-cols-2 gap-2.5 border-t pt-4 sm:flex sm:items-center sm:justify-between sm:gap-3">
             <Button
               type="button"
               variant="outline"
@@ -715,6 +741,7 @@ export function QuizRunner({
                 isTimeUp ||
                 Boolean(violation)
               }
+              className="w-full sm:w-auto"
             >
               <ChevronLeft className="size-4" />
               Previous
@@ -733,6 +760,7 @@ export function QuizRunner({
                   )
                 }
                 disabled={isFinishing || isTimeUp || Boolean(violation)}
+                className="w-full sm:w-auto"
               >
                 Next
                 <ChevronRight className="size-4" />
@@ -742,6 +770,7 @@ export function QuizRunner({
                 type="button"
                 onClick={() => setConfirmOpen(true)}
                 disabled={isFinishing || isTimeUp || Boolean(violation)}
+                className="w-full sm:w-auto"
               >
                 Review &amp; End Test
               </Button>
@@ -756,7 +785,7 @@ export function QuizRunner({
         swipeDirection="right"
         showSwipeHandle
       >
-        <DrawerContent className="w-full max-w-sm">
+        <DrawerContent className="w-[88vw] max-w-sm">
           <DrawerHeader className="border-b">
             <DrawerTitle>Question Navigator</DrawerTitle>
             <DrawerDescription>
@@ -830,10 +859,15 @@ export function QuizRunner({
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>End Test &amp; View Results?</DialogTitle>
+            <DialogTitle>
+              {answeredCount === 0
+                ? "Exit Without Recording?"
+                : "End Test & View Results?"}
+            </DialogTitle>
             <DialogDescription>
-              Once submitted, your answers will be graded and you can review
-              every item with its correct answer.
+              {answeredCount === 0
+                ? "You haven't answered any questions yet. Ending the test now will discard this attempt without counting or recording it."
+                : "Once submitted, your answers will be graded and you can review every item with its correct answer."}
             </DialogDescription>
           </DialogHeader>
 
@@ -852,7 +886,7 @@ export function QuizRunner({
             </div>
           </div>
 
-          {unansweredCount > 0 && (
+          {answeredCount > 0 && unansweredCount > 0 && (
             <p className="text-xs text-amber-600 dark:text-amber-400">
               You still have {unansweredCount} unanswered item
               {unansweredCount === 1 ? "" : "s"}. Unanswered items count as
@@ -875,7 +909,7 @@ export function QuizRunner({
               disabled={isFinishing}
             >
               {isFinishing && <Loader2 className="animate-spin" />}
-              Submit &amp; Grade Quiz
+              {answeredCount === 0 ? "Discard & Exit" : "Submit & Grade Quiz"}
             </Button>
           </DialogFooter>
         </DialogContent>

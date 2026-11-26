@@ -86,7 +86,7 @@ export function StartQuizCard({
           size="lg"
           onClick={handleStart}
           disabled={isPending}
-          className="w-full"
+          className="h-auto min-h-10 w-full whitespace-normal py-2.5 text-center text-sm sm:text-base"
         >
           {isPending ? (
             <>
