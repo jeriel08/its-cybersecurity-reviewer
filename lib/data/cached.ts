@@ -49,7 +49,7 @@ export interface DashboardData {
 }
 
 /**
- * Returns the static 150-question and 17-term quiz banks, reusing an in-memory
+ * Returns the static question and term quiz banks, reusing an in-memory
  * cache across quiz starts so generating a quiz skips downloading reference rows.
  * Callers must authenticate the user before calling this helper.
  */
@@ -200,7 +200,7 @@ export async function getCachedDashboardData(): Promise<DashboardData | null> {
           supabase.from("terms").select("*", { count: "exact", head: true }),
         ]).then(([qRes, tRes]) => {
           const counts = {
-            questionCount: qRes.count ?? 150,
+            questionCount: qRes.count ?? 185,
             termCount: tRes.count ?? 17,
           };
           cachedBankCounts = { ...counts, fetchedAt: Date.now() };

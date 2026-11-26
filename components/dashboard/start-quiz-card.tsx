@@ -16,31 +16,36 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 
-const MODE_OPTIONS: Array<{
+function getModeOptions(
+  totalQuestions: number,
+  totalTerms: number
+): Array<{
   value: QuizMode;
   title: string;
   countLabel: string;
   description: string;
-}> = [
-  {
-    value: "mixed",
-    title: "Mixed Reviewer",
-    countLabel: "50 random items • 50 min",
-    description: "Pure random draw from all 150 exam items + 17 terms.",
-  },
-  {
-    value: "questions_only",
-    title: "Exam Questions Only",
-    countLabel: "50 random items • 50 min",
-    description: "Pure random draw from the 150 ITS Reviewer questions.",
-  },
-  {
-    value: "terms_only",
-    title: "Terms & Frameworks Drill",
-    countLabel: "17 shuffled items • 25 min",
-    description: "Randomized multiple-choice drill on all 17 key terms.",
-  },
-];
+}> {
+  return [
+    {
+      value: "mixed",
+      title: "Mixed Reviewer",
+      countLabel: "50 random items • 50 min",
+      description: `Pure random draw from all ${totalQuestions} exam items + ${totalTerms} terms.`,
+    },
+    {
+      value: "questions_only",
+      title: "Exam Questions Only",
+      countLabel: "50 random items • 50 min",
+      description: `Pure random draw from all ${totalQuestions} ITS Reviewer questions.`,
+    },
+    {
+      value: "terms_only",
+      title: "Terms & Frameworks Drill",
+      countLabel: `${totalTerms} shuffled items • 25 min`,
+      description: `Randomized multiple-choice drill on all ${totalTerms} key terms.`,
+    },
+  ];
+}
 
 export function StartQuizCard({
   totalQuestions,
@@ -52,8 +57,9 @@ export function StartQuizCard({
   const [selectedMode, setSelectedMode] = useState<QuizMode>("mixed");
   const [isPending, startTransition] = useTransition();
 
+  const modeOptions = getModeOptions(totalQuestions, totalTerms);
   const activeOption =
-    MODE_OPTIONS.find((opt) => opt.value === selectedMode) ?? MODE_OPTIONS[0];
+    modeOptions.find((opt) => opt.value === selectedMode) ?? modeOptions[0];
 
   function handleStart() {
     startNavigationProgress();
@@ -106,7 +112,7 @@ export function StartQuizCard({
 
       <CardContent>
         <div className="grid gap-3 sm:grid-cols-3">
-          {MODE_OPTIONS.map((option) => {
+          {modeOptions.map((option) => {
             const isSelected = option.value === selectedMode;
             return (
               <button

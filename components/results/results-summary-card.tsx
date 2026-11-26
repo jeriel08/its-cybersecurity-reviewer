@@ -56,7 +56,7 @@ export function ResultsSummaryCard({
           </CardTitle>
           <CardDescription>
             Review every question below, or start a brand-new pure random set
-            from the 150-item and 17-term bank.
+            from the full question and term bank.
           </CardDescription>
         </div>
 
